@@ -134,9 +134,9 @@ function copy_instance(var)
 			if line:find("min%-cache%-ttl") == 1 then filter = true end
 			if line:find("conf%-dir=") == 1 then
 				filter = true
-				if TMP_DNSMASQ_PATH then
-					local tmp_path = line:sub(1 + #"conf-dir=")
-					sys.call(string.format("cp -r %s/* %s/ 2>/dev/null", tmp_path, TMP_DNSMASQ_PATH))
+				local tmp_path = line:sub(1 + #"conf-dir="):match("^[^,%s]+")
+				if tmp_path and fs.stat(tmp_path, "type") == "dir" then
+					tinsert(conf_lines, "conf-dir=" .. tmp_path .. ",*.overall")
 				end
 			end
 			if line:find("address=") == 1 or (line:find("server=") == 1 and line:find("/")) then filter = nil end
@@ -346,7 +346,7 @@ function add_rule(var)
 		local SHUNT_LIST = ""
 		if IS_SHUNT_NODE then
 			local t = api.uci_get_c(NODE)
-			api.uci_foreach_c("shunt_rules", function(s)
+			require("luci.passwall.util_simple_shunt").foreach_shunt_compat(t, function(s)
 				local _node_id = t[s[".name"]]
 				if _node_id and t["shunt_group"] == s.group then
 					SHUNT_LIST = SHUNT_LIST .. (s.domain_list or "") .. (_node_id:sub(1, 1) == "_" and "not-node" or "node")
@@ -354,7 +354,7 @@ function add_rule(var)
 			end)
 		end
 		new_rules = new_rules .. api.md5_string(SHUNT_LIST)
-		return TMP_DNSMASQ_PATH .. DNSMASQ_CONF_FILE .. DEFAULT_DNS .. LOCAL_DNS .. TUN_DNS .. USE_DEFAULT_DNS .. CHINADNS_DNS .. USE_DIRECT_LIST .. USE_PROXY_LIST .. USE_BLOCK_LIST .. USE_GFW_LIST .. CHN_LIST .. DEFAULT_PROXY_MODE .. NO_PROXY_IPV6 .. address_md5 .. new_rules .. NFTFLAG
+		return (TMP_DNSMASQ_PATH or "") .. (DNSMASQ_CONF_FILE or "") .. (DEFAULT_DNS or "") .. (LOCAL_DNS or "") .. (TUN_DNS or "") .. (USE_DEFAULT_DNS or "") .. (CHINADNS_DNS or "") .. (USE_DIRECT_LIST or "") .. (USE_PROXY_LIST or "") .. (USE_BLOCK_LIST or "") .. (USE_GFW_LIST or "") .. (CHN_LIST or "") .. (DEFAULT_PROXY_MODE or "") .. (NO_PROXY_IPV6 or "") .. address_md5 .. new_rules .. (NFTFLAG or "0")
 	end
 
 	local dnsmasq_default_dns
@@ -661,7 +661,7 @@ function add_rule(var)
 		if IS_SHUNT_NODE and USE_CHINADNS_NG == "0" and only_global ~= 1 then
 			local t = api.uci_get_c(NODE)
 			local default_node_id = t["default_node"] or "_direct"
-			api.uci_foreach_c("shunt_rules", function(s)
+			require("luci.passwall.util_simple_shunt").foreach_shunt_compat(t, function(s)
 				local _node_id = t[s[".name"]]
 				if _node_id and t["shunt_group"] == s.group then
 					if _node_id == "_default" then

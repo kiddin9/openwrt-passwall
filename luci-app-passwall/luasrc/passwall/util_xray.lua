@@ -181,11 +181,12 @@ function gen_outbound(flag, node, tag, proxy_table)
 				security = node.stream_security,
 				tlsSettings = (node.stream_security == "tls") and {
 					serverName = node.tls_serverName,
+					allowInsecure = (node.tls_allowInsecure == "1") and true or nil,
 					fingerprint = (node.type == "Xray" and node.utls == "1" and node.fingerprint and node.fingerprint ~= "") and node.fingerprint or nil,
-					pinnedPeerCertSha256 = (node.tls_pinSHA256 and node.tls_pinSHA256 ~= "") and api.sha256_sb_xray(node.tls_pinSHA256) or "",
-					verifyPeerCertByName = node.tls_CertByName or "",
+					pinnedPeerCertSha256 = (node.tls_allowInsecure ~= "1" and node.tls_pinSHA256 and node.tls_pinSHA256 ~= "") and api.sha256_sb_xray(node.tls_pinSHA256) or "",
+					verifyPeerCertByName = (node.tls_allowInsecure ~= "1" and node.tls_CertByName) or "",
 					echConfigList = (node.ech == "1") and node.ech_config or nil,
-					certificates = (node.tls_certificate == "1" and node.tls_certificate_pem ~= "") and {
+					certificates = (node.tls_allowInsecure ~= "1" and node.tls_certificate == "1" and node.tls_certificate_pem ~= "") and {
 						certificate = api.split(node.tls_certificate_pem:gsub("\\n", "\n"), "\n"),
 						usage = "verify"
 					} or nil,
@@ -746,7 +747,7 @@ function gen_config_server(node)
 				outbound_node_t = {
 					type = node.type,
 					protocol = node.outbound_node:gsub("_", ""),
-					transport = "tcp",
+					transport = "raw",
 					address = node.outbound_node_address,
 					port = node.outbound_node_port,
 					username = (node.outbound_node_username and node.outbound_node_username ~= "") and node.outbound_node_username or nil,
@@ -1070,6 +1071,11 @@ function gen_config(var)
 				node.address = server_host
 				node.port = server_port
 			end
+			if run_in_global and node.protocol == "_shunt" and api.get_cache_var("FAILOVER_SHUNT_NODE") == node_id then
+				node.default_node = "socks_failover"
+				node.default_fallback_nodes = nil
+				node.default_proxy_tag = nil
+			end
 		end
 		if local_socks_port then
 			local inbound = {
@@ -1135,7 +1141,7 @@ function gen_config(var)
 					protocol = "socks",
 					address = "127.0.0.1",
 					port = section.port,
-					transport = "tcp",
+					transport = "raw",
 					stream_security = "none"
 				}
 			end
@@ -1455,7 +1461,64 @@ function gen_config(var)
 			end
 		end
 
-		if node and node.protocol == "_shunt" then
+		if node and node.protocol == "_shunt" and node.shunt_mode == "simple" then
+			inner_fakedns = node.fakedns or "0"
+			local simple_util = require "luci.passwall.util_simple_shunt"
+			local spl_res = simple_util.build_xray_simple({
+				flag = flag,
+				node = node,
+				outbounds = outbounds,
+				balancers = balancers,
+				rules = rules,
+				dns_domain_rules = dns_domain_rules,
+				get_node_by_id = get_node_by_id,
+				gen_outbound_get_tag = gen_outbound_get_tag,
+				gen_loopback = gen_loopback,
+				xray_settings = xray_settings,
+				no_run = NO_RUN,
+				run_in_global = run_in_global,
+			})
+			COMMON.default_outbound_tag = spl_res.default_outbound_tag
+			if spl_res.default_fakedns then
+				remote_dns_fake = true
+			end
+			if spl_res.need_observatory then
+				if burstObservatory then
+					if not api.is_exist(burstObservatory.subjectSelector, "spln-") then
+						table.insert(burstObservatory.subjectSelector, "spln-")
+					end
+				elseif observatory then
+					if not api.is_exist(observatory.subjectSelector, "spln-") then
+						table.insert(observatory.subjectSelector, "spln-")
+					end
+				else
+					observatory = {
+						subjectSelector = { "spln-" },
+						probeUrl = spl_res.health_url,
+						probeInterval = spl_res.health_interval,
+						enableConcurrency = true,
+					}
+				end
+			end
+			if spl_res.default_outbound_tag then
+				local def_rule = {
+					ruleTag = "default",
+					outboundTag = spl_res.default_outbound_tag,
+				}
+				if (node.domainStrategy or "IPOnDemand") == "IPIfNonMatch" then
+					def_rule.port = "1-65535"
+				else
+					def_rule.network = "tcp,udp"
+				end
+				table.insert(rules, def_rule)
+			end
+			routing = {
+				domainStrategy = node.domainStrategy or "IPOnDemand",
+				domainMatcher = node.domainMatcher or "hybrid",
+				balancers = #balancers > 0 and balancers or nil,
+				rules = rules,
+			}
+		elseif node and node.protocol == "_shunt" then
 			inner_fakedns = node.fakedns or "0"
 
 			local function gen_shunt_node(rule_name, _node_id)
@@ -1666,7 +1729,7 @@ function gen_config(var)
 
 			if default_outboundTag then
 				local rule = {
-					_flag = "default",
+					ruleTag = "default",
 					outboundTag = default_outboundTag
 				}
 				if node.domainStrategy == "IPIfNonMatch" then
@@ -1824,7 +1887,7 @@ function gen_config(var)
 			if api.is_ipv6(remote_dns_tcp_server) then
 				remote_dns_tcp_server = api.get_ipv6_full(remote_dns_tcp_server)
 			end
-			_remote_dns.address = "tcp://" .. remote_dns_tcp_server .. ":" .. tonumber(remote_dns_tcp_port) or 53
+			_remote_dns.address = "tcp://" .. remote_dns_tcp_server .. ":" .. (tonumber(remote_dns_tcp_port) or 53)
 			_remote_dns.port = tonumber(remote_dns_tcp_port) or 53
 
 		elseif remote_dns_doh then
@@ -1884,19 +1947,15 @@ function gen_config(var)
 				tag = dns_outbound_tag,
 				protocol = "socks",
 				streamSettings = {
-					network = "tcp",
+					method = "raw",
 					security = "none",
 					sockopt = {
 						mark = 255
 					}
 				},
 				settings = {
-					servers = {
-						{
-							address = dns_socks_address,
-							port = tonumber(dns_socks_port)
-						}
-					}
+					address = dns_socks_address,
+					port = tonumber(dns_socks_port)
 				}
 			})
 		else
@@ -2261,18 +2320,10 @@ function gen_proto_config(var)
 				security = "none"
 			},
 			settings = {
-				servers = {
-					{
-						address = server_address,
-						port = tonumber(server_port),
-						users = (server_username and server_password) and {
-							{
-								user = server_username,
-								pass = server_password
-							}
-						} or nil
-					}
-				}
+				address = server_address,
+				port = tonumber(server_port),
+				user = (server_username and server_password and server_username ~= "" and server_password ~= "") and server_username or nil,
+				pass = (server_username and server_password and server_username ~= "" and server_password ~= "") and server_password or nil
 			}
 		}
 		if outbound then table.insert(outbounds, outbound) end

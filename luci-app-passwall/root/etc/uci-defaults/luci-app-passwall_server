@@ -1,4 +1,12 @@
 #!/bin/sh
+[ ! -f "/usr/share/ucitrack/luci-app-passwall-server.json" ] && {
+    cat > /usr/share/ucitrack/luci-app-passwall-server.json << EEOF
+{
+    "config": "passwall_server",
+    "init": "passwall_server"
+}
+EEOF
+}
 
 if [ -e "/etc/config/ucitrack" ]; then
 	uci -q batch <<-EOF
