@@ -139,6 +139,9 @@ msgstr "格式必须为："
 msgid "Request protocol"
 msgstr "请求协议"
 
+msgid "Direct DNS DoH"
+msgstr "直连 DNS DoH"
+
 msgid "Remote DNS DoH"
 msgstr "远程 DNS DoH"
 
@@ -1535,8 +1538,11 @@ msgstr "无法移动新文件到：%s"
 msgid "An XHttpObject in JSON format, used for sharing."
 msgstr "JSON 格式的 XHttpObject，用来实现分享。"
 
-msgid "Enable Mux.Cool"
-msgstr "启用 Mux.Cool"
+msgid "Multiplex"
+msgstr "多路复用"
+
+msgid "Mux protocol"
+msgstr "多路复用协议"
 
 msgid "Mux concurrency"
 msgstr "最大并发连接数"
@@ -2075,3 +2081,639 @@ msgstr "显示全部行"
 
 msgid "The filter only hides rows on this page and changes nothing on the router. Select all skips hidden rows."
 msgstr "筛选只在本页隐藏行，不会改动路由器上的设置。全选会跳过隐藏行。"
+
+msgid "Shunt Mode"
+msgstr "分流方式"
+
+msgid "Standard Mode"
+msgstr "标准分流"
+
+msgid "Simple Mode"
+msgstr "简洁分流"
+
+msgid "Simple Shunt Rules"
+msgstr "简洁分流规则"
+
+msgid "Simple Shunt Rule"
+msgstr "简洁分流规则"
+
+msgid "Take over all traffic & DNS"
+msgstr "接管全局流量与 DNS"
+
+msgid "Recommended. Bypass external China/GFW firewall pre-filtering and let the core handle all traffic and DNS strictly according to the Simple Shunt table below."
+msgstr "推荐开启。绕过外部中国列表/GFW 列表预过滤，所有流量与 DNS 统一进入核心并严格按下方简洁分流表决策，避免规则冲突。"
+
+msgid "Direct DNS for domestic domains"
+msgstr "国内域名直连解析"
+
+msgid "Resolve unmatched mainland China domains (geosite:geolocation-cn / cn) via Direct DNS to preserve local CDN addresses. Explicit shunt rules below take precedence."
+msgstr "未命中显式代理规则的中国大陆域名（geosite:geolocation-cn / cn）自动使用直连 DNS 解析以保留本地 CDN 地址，下方显式分流规则优先。"
+
+msgid "Default Outbound"
+msgstr "默认出站"
+
+msgid "Outbound for traffic not matched by any rule below, and target of 'Use default outbound node'."
+msgstr "未命中下方任何分流规则时的默认出站，同时作为下方规则「使用默认出站节点」的目标节点。"
+
+msgid "Default Fallback Nodes"
+msgstr "默认出站后备节点"
+
+msgid "Ordered backup nodes when the default outbound is a proxy node."
+msgstr "默认出站为代理节点时的有序故障转移后备节点列表。"
+
+msgid "Default Outbound FakeDNS"
+msgstr "默认出站使用 FakeDNS"
+
+msgid "Enable FakeDNS for unmatched traffic routed through a proxy default outbound."
+msgstr "当默认出站为代理节点时，对未命中规则的代理域名启用 FakeDNS。"
+
+msgid "Used to check node availability for ordered failover."
+msgstr "用于检测节点可用性以实现按序故障转移。"
+
+msgid "Interval between health checks, e.g. 3m or 180s (minimum 10s)."
+msgstr "发起健康检查探测的时间间隔，如 3m 或 180s（最小 10s）。"
+
+msgid "Failback Tolerance (ms)"
+msgstr "故障回切容差（毫秒）"
+
+msgid "Default 30000 ms keeps the current healthy node in priority order without latency flapping. Lower it (e.g. 50) to automatically switch back when a faster primary recovers."
+msgstr "默认 30000 毫秒将稳定保持排在前面的可用节点而不因延迟波动频繁切换；调小（如 50）可在主节点恢复且延迟更低时自动切回。"
+
+msgid "Rule Set Source"
+msgstr "规则集来源"
+
+msgid "Source used to resolve built-in rule set identifiers from MetaCubeX/meta-rules-dat, or choose Local GeoData for offline conversion via Geoview."
+msgstr "用于拼接内置 MetaCubeX/meta-rules-dat 规则集下载地址的镜像源，离线环境可选择本地 Geo 数据库（需 Geoview）。"
+
+msgid "Local GeoData (Geoview)"
+msgstr "本地 Geo 数据库 (Geoview)"
+
+msgid "Rule Set Download Node"
+msgstr "规则集下载节点"
+
+msgid "Node used to fetch remote .srs rule sets. Automatic reuses the first available proxy outbound (including its fallback chain)."
+msgstr "用于拉取远程 .srs 规则集的出站节点。「自动」将优先复用首个可用代理出站（含其故障转移链）。"
+
+msgid "Rule Set Update Interval"
+msgstr "规则集更新间隔"
+
+msgid "Refresh interval for remote rule sets, e.g. 1d or 12h."
+msgstr "远程规则集的自动更新周期，例如 1d 或 12h。"
+
+msgid "Rules are matched from top to bottom (drag ⠿ to reorder). Click a rule name or Edit to configure built-in rule sets, custom URLs, domains, IPs, and preproxy."
+msgstr "规则按从上到下顺序匹配（拖动右侧 ⠿ 可调整优先级）。点击规则名称或「修改」可配置内置规则集、自定义规则集地址、域名、IP 与前置代理。"
+
+msgid "Load Common Rule Presets"
+msgstr "导入常用分流预设"
+
+msgid "Fallback Nodes"
+msgstr "后备节点"
+
+msgid "Built-in Rule Sets"
+msgstr "内置规则集"
+
+msgid "Curated geosite / geoip rule sets from MetaCubeX/meta-rules-dat. Select multiple sets to route them all through the same target outbound."
+msgstr "精选自 MetaCubeX/meta-rules-dat 的常用 geosite / geoip 规则集，支持搜索与分组多选，同行的多个规则集将统一走下方目标出站。"
+
+msgid "Custom Rule Sets"
+msgstr "自定义规则集"
+
+msgid "Enter a full .srs/.json URL, local:/path/to/rule.srs, or an identifier such as geosite/bilibili or geoip/cloudflare. Bare names default to geosite."
+msgstr "可填写完整的 .srs/.json 下载地址、local:/路径/文件.srs 本地规则集，或如 geosite/bilibili、geoip/cloudflare 的标识（纯名称默认按 geosite 处理）。"
+
+msgid "Custom Domains"
+msgstr "自定义域名"
+
+msgid "One domain per line; matches both the root domain and all subdomains automatically (e.g. example.com)."
+msgstr "每行填写一个域名，默认同时匹配根域名及所有子域名（如 example.com）。"
+
+msgid "Optional prefixes: 'full:' (exact match), 'keyword:' (substring match), 'regexp:' (regular expression), '#' (comment)."
+msgstr "可选前缀：'full:'（完整精确匹配）、'keyword:'（关键字匹配）、'regexp:'（正则表达式）、'#'（注释行）。"
+
+msgid "Custom IP / CIDR"
+msgstr "自定义 IP / CIDR"
+
+msgid "One IPv4 / IPv6 address or CIDR block per line (e.g. 1.1.1.1 or 149.154.160.0/20). '#' for comments."
+msgstr "每行填写一个 IPv4 / IPv6 地址或 CIDR 网段（如 1.1.1.1 或 149.154.160.0/20），'#' 开头表示注释。"
+
+msgid "Primary target outbound for traffic matching any condition above (OR logic)."
+msgstr "命中上方任一条件（逻辑或 OR）时的主目标出站。"
+
+msgid "Ordered failover nodes (drag to reorder priority). Automatically used in sequence when the primary node fails health checks."
+msgstr "按优先级排列的故障转移后备节点（支持拖动调整顺序），当主节点健康检查失败时自动按序接管。"
+
+msgid "Optional pre-proxy node used to dial the primary node of this rule."
+msgstr "可选的前置代理节点，启用后该规则的主节点将通过此前置节点链式拨号。"
+
+msgid "Enable FakeDNS for domains matched by this rule (requires FakeDNS Main switch on the Shunt node)."
+msgstr "对该规则命中的代理域名启用 FakeDNS（需先在分流节点开启 FakeDNS 总开关）。"
+
+msgid "Optional target ports or ranges separated by commas, e.g. 80,443,1000:2000."
+msgstr "可选目标端口或端口范围，多个端口用英文逗号分隔，如 80,443,1000:2000。"
+
+msgid "Common & Regions"
+msgstr "常用与区域"
+
+msgid "AI Services"
+msgstr "AI 服务"
+
+msgid "Streaming & Media"
+msgstr "流媒体与视频"
+
+msgid "Social & Messaging"
+msgstr "社交与通讯"
+
+msgid "Gaming Platforms"
+msgstr "游戏平台"
+
+msgid "Cloud & Development"
+msgstr "开发与云服务"
+
+msgid "Finance & Payments"
+msgstr "金融与支付"
+
+msgid "Mainland China"
+msgstr "中国大陆服务"
+
+msgid "GeoIP · Services"
+msgstr "GeoIP · 服务商"
+
+msgid "GeoIP · Regions"
+msgstr "GeoIP · 国家与地区"
+
+msgid "Rule"
+msgstr "规则"
+
+msgid "Use default outbound node"
+msgstr "使用默认出站节点"
+
+msgid "Failover"
+msgstr "故障转移"
+
+msgid "Enable Failover"
+msgstr "启用故障转移"
+
+msgid "Automatically monitor the primary node (supports normal nodes and shunt default nodes) and hot-switch to an available backup node upon failure without manual Socks configuration."
+msgstr "自动检测当前主节点连通性（同时兼容全局普通节点与分流默认节点），故障时无缝热切换至可用后备节点，无需手动开启或配置 Socks 服务。"
+
+msgid "Backup Node Source"
+msgstr "后备节点来源"
+
+msgid "Choose how candidate backup nodes are selected and ordered when the primary node fails."
+msgstr "选择主节点故障时后备候选节点的获取与排序方式。"
+
+msgid "All Available Nodes"
+msgstr "自动使用全部可用节点"
+
+msgid "Manual Selection & Order"
+msgstr "手动选择与排序"
+
+msgid "Group & Keyword Rules"
+msgstr "按分组与规则匹配"
+
+msgid "Exclude Info & Quota Nodes"
+msgstr "自动过滤流量/到期等提示节点"
+
+msgid "Automatically skip non-proxy informational entries such as remaining traffic, expiration date, website, or maintenance notices."
+msgstr "自动跳过剩余流量、套餐到期、官网地址、维护通知等非代理信息节点。"
+
+msgid "Add by Keyword"
+msgstr "按关键字添加"
+
+msgid "Remove by Keyword"
+msgstr "按关键字移除"
+
+msgid "Clear List"
+msgstr "清空列表"
+
+msgid "Clear all nodes in the manual backup list?"
+msgstr "确定清空手动后备列表中的全部节点吗？"
+
+msgid "Auto Switch Back to Primary"
+msgstr "主节点恢复后自动切回"
+
+msgid "Custom Health Check Settings"
+msgstr "自定义健康检测参数"
+
+msgid "Use built-in balanced probe parameters by default (Gstatic 204 check every 30s, 3s timeout, 1 retry). Enable to customize."
+msgstr "默认采用内置均衡检测策略（每 30 秒通过 Gstatic 204 检测一次，超时 3 秒，重试 1 次），勾选后可自定义。"
+
+msgid "Loading..."
+msgstr "正在加载..."
+
+msgid "Check Now"
+msgstr "立即检测"
+
+msgid "Switch to Primary"
+msgstr "切回主节点"
+
+msgid "Failover Log"
+msgstr "切换日志"
+
+msgid "Primary Node"
+msgstr "守护主节点"
+
+msgid "Current Active Node"
+msgstr "当前生效节点"
+
+msgid "Backup Candidate Pool"
+msgstr "后备候选池"
+
+msgid "Preview Pool"
+msgstr "展开候选"
+
+msgid "Hide Pool"
+msgstr "收起候选"
+
+msgid "Recent Failover Events"
+msgstr "最近故障转移记录"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "No failover events recorded yet."
+msgstr "暂无故障转移切换记录。"
+
+msgid "Not configured"
+msgstr "未配置"
+
+msgid "Network Unreachable"
+msgstr "网络异常 · 待恢复"
+
+msgid "Failover Active · Backup Takeover"
+msgstr "已故障转移 · 后备节点接管中"
+
+msgid "Guarding · Primary Online"
+msgstr "守护正常 · 主节点在线"
+
+msgid "Not Running"
+msgstr "未运行"
+
+msgid "Interval"
+msgstr "检测间隔"
+
+msgid "Last Check"
+msgstr "最近检测"
+
+msgid "None selected"
+msgstr "未选择节点"
+
+msgid "Backup Node"
+msgstr "后备接管"
+
+msgid "Not active"
+msgstr "未生效"
+
+msgid "candidate nodes"
+msgstr "个候选节点"
+
+msgid "Ordered priority list. Click any candidate node below to hot-switch immediately without restarting service:"
+msgstr "按优先级顺序排列，点击下方任意候选节点可立即无感热切换（无需重启服务）："
+
+msgid "Ordered priority list based on saved configuration:"
+msgstr "按当前已保存配置生成的候选优先级顺序："
+
+msgid "Processing..."
+msgstr "执行中..."
+
+msgid "Switch current active node immediately to:"
+msgstr "确定立即将当前生效节点热切换至："
+
+msgid "All Available Nodes"
+msgstr "自动全部节点"
+
+msgid "Manual List"
+msgstr "手动列表"
+
+msgid "Group & Rules"
+msgstr "分组匹配"
+
+msgid "Shunt Default"
+msgstr "分流默认节点"
+
+msgid "Global Proxy Node"
+msgstr "全局代理节点"
+
+msgid "Failover Disabled"
+msgstr "未启用故障转移"
+
+msgid "Standby · Main Switch Off"
+msgstr "待机中 · 主开关未开启"
+
+msgid "Standby · No Proxy Node Selected"
+msgstr "待机中 · 未选择主节点"
+
+msgid "Select a node in Main -> Proxy Node first"
+msgstr "请先在「主要 -> 代理节点」中选择节点"
+
+msgid "Standby · Shunt Default Is Not a Proxy Node"
+msgstr "待机中 · 分流默认节点非代理节点"
+
+msgid "Set Shunt Default Node to a normal proxy node"
+msgstr "请将分流「默认」节点设为普通代理节点"
+
+msgid "Standby · Current Node Has Built-in Switching"
+msgstr "待机中 · 当前节点已自带切换机制"
+
+msgid "Current node is URLTest / Balancing / Socks"
+msgstr "当前节点为 URLTest / 负载均衡 / Socks"
+
+msgid "Standby · No Backup Candidates"
+msgstr "待机中 · 无可用后备节点"
+
+msgid "Pending Apply · Click Save & Apply"
+msgstr "待生效 · 请点击右下角保存并应用"
+
+msgid "Leave all unchecked to match across all groups."
+msgstr "全部不勾选时默认在所有分组中匹配。"
+
+msgid "Client BBR Flow Control"
+msgstr "客户端 BBR 流控"
+
+msgid "DoH request address"
+msgstr "DoH 请求地址"
+
+msgid "EDNS Client Subnet"
+msgstr "EDNS 客户端子网"
+
+msgid "Enable adblock"
+msgstr "启用广告拦截"
+
+msgid "Failed to delete."
+msgstr "删除失败。"
+
+msgid "Fallback"
+msgstr "回落 (Fallback)"
+
+msgid "Invalid download task."
+msgstr "无效的下载任务。"
+
+msgid "Log File"
+msgstr "日志文件"
+
+msgid "Network Error"
+msgstr "网络错误"
+
+msgid "No nodes!"
+msgstr "没有节点！"
+
+msgid "No shunt_rules!"
+msgstr "没有分流规则！"
+
+msgid "No table!"
+msgstr "未找到表格！"
+
+msgid "Public key"
+msgstr "公钥"
+
+msgid "Reserved"
+msgstr "保留字段 (Reserved)"
+
+msgid "Save failed!"
+msgstr "保存失败！"
+
+msgid "Short Id"
+msgstr "Short ID"
+
+msgid "Source port"
+msgstr "源端口"
+
+msgid "View Log"
+msgstr "查看日志"
+
+msgid "format: dest,path,xver"
+msgstr "格式：dest,path,xver"
+
+msgid "or less"
+msgstr "及以下"
+
+msgid "or more"
+msgstr "及以上"
+
+msgid "Active Outbound"
+msgstr "当前出站"
+
+msgid "After entering a remark and subscription URL, click Manual subscription directly to auto-save and fetch nodes in one step."
+msgstr "填写备注与订阅链接后，可直接点击“手动订阅”，系统将自动保存并立即拉取节点。"
+
+msgid "Also enable main switch & start PassWall immediately"
+msgstr "同时开启主开关并立即启动 PassWall"
+
+msgid "Auto-selected primary outbound:"
+msgstr "当前自动优选主出站："
+
+msgid "Available Nodes"
+msgstr "可用节点"
+
+msgid "Batch URL Test"
+msgstr "批量真连接测速"
+
+msgid "Click \"Add the node via the link\" above to paste a subscription URL, share links, or Clash YAML, or go to"
+msgstr "请点击上方“通过链接添加节点”直接粘贴机场订阅链接、分享链接或 Clash YAML，或前往"
+
+msgid "Current node uses Simple Shunt to manage domestic/overseas traffic and China Direct DNS centrally. External GFW/China list switches are automatically bypassed."
+msgstr "当前节点已启用简洁分流全局接管，国内外流量分流与国内直连 DNS 由分流规则统一接管，外部列表开关已自动旁路。"
+
+msgid "Directly save Remark & URL above and fetch subscription nodes immediately."
+msgstr "自动保存上方备注与订阅链接并立即拉取节点，无需先返回列表保存。"
+
+msgid "Go to Shunt Rule"
+msgstr "前往分流规则"
+
+msgid "Hide"
+msgstr "收起"
+
+msgid "Import & Start Now"
+msgstr "一键导入并启动"
+
+msgid "No proxy nodes imported yet"
+msgstr "尚未导入代理节点"
+
+msgid "No proxy nodes yet - click Quick Import above to paste a subscription URL or node link."
+msgstr "尚无可用代理节点，点击上方“快速导入”即可一键粘贴订阅链接或节点链接开箱使用。"
+
+msgid "No valid nodes were parsed from the input. Please check the link format."
+msgstr "未能从输入内容解析出有效节点，请检查链接或配置格式。"
+
+msgid "Optional"
+msgstr "选填"
+
+msgid "Paste an airport subscription URL (https://...), node share links (vless://, hy2://, vmess://, ss://, trojan://, etc., one per line), or Clash YAML below. PassWall will automatically recognize the format, select the first available proxy node, and start PassWall in one click."
+msgstr "在下方直接粘贴机场订阅地址（https://...）、节点分享链接（vless://、hy2://、vmess://、ss://、trojan:// 等，每行一条）、Base64 文本或 Clash YAML，系统将自动识别格式，自动勾选主开关、选中可用的第一个代理节点并启用 PassWall。"
+
+msgid "Pause Service"
+msgstr "暂停服务"
+
+msgid "Please add a subscription first."
+msgstr "请先添加订阅条目。"
+
+msgid "Quick Action"
+msgstr "快捷操作"
+
+msgid "Quick Import"
+msgstr "⚡ 快速导入"
+
+msgid "Quick Start & One-Click Import"
+msgstr "快速上手 · 一键导入"
+
+msgid "Remark / Group"
+msgstr "备注/分组"
+
+msgid "Restart Service"
+msgstr "重启服务"
+
+msgid "Save & Subscribe Now"
+msgstr "保存并立即订阅"
+
+msgid "Simple Shunt Takeover Active"
+msgstr "简洁分流接管中"
+
+msgid "Start Now"
+msgstr "立即启动"
+
+msgid "Starting / Standby"
+msgstr "启动中 / 待命"
+
+msgid "Stop Test"
+msgstr "停止测速"
+
+msgid "Subscribe"
+msgstr "订阅"
+
+msgid "Subscribing..."
+msgstr "拉取订阅中..."
+
+msgid "Supports share links (one per line), Base64 text, Clash YAML, or https:// subscription URLs."
+msgstr "支持直接粘贴节点分享链接（每行一条）、Base64 文本、Clash YAML 或 https:// 机场订阅链接。"
+
+msgid "Test All Connectivity"
+msgstr "一键检测连通性"
+
+msgid "Using..."
+msgstr "使用中"
+
+msgid "View nodes in this group"
+msgstr "查看该分组节点"
+
+msgid "Simple Shunt"
+msgstr "简洁分流"
+
+msgid "Open Simple Shunt"
+msgstr "进入简洁分流"
+
+msgid "Switch to Simple Shunt"
+msgstr "一键切换为简洁分流"
+
+msgid "Configure Rules"
+msgstr "配置分流规则"
+
+msgid "Simple Shunt mode selected."
+msgstr "当前已启用简洁分流模式。"
+
+msgid "Tip: Use Simple Shunt to route Domestic, AI, Streaming, and Telegram traffic automatically."
+msgstr "提示：推荐使用「简洁分流」自动分流国内外、AI、流媒体与 Telegram 流量："
+
+msgid "Simple Shunt is not initialized yet"
+msgstr "简洁分流尚未初始化"
+
+msgid "Create a default Simple Shunt node with built-in Domestic Direct, AI, Streaming, Telegram, and Overseas Proxy rules in one click."
+msgstr "一键创建简洁分流节点，并自动加载国内直连、AI 服务、流媒体、Telegram 与海外代理等常用规则预设。"
+
+msgid "Initialize Simple Shunt Now"
+msgstr "一键初始化简洁分流"
+
+msgid "Active Globally"
+msgstr "全局生效中"
+
+msgid "Simple Shunt is currently managing global traffic. Select a default node below, or assign dedicated nodes for AI, Streaming, and Telegram."
+msgstr "简洁分流正在接管全局流量，可在下方选择默认兜底节点，或为 AI、流媒体、Telegram 等通道单独指定节点。"
+
+msgid "Selected (Service Paused)"
+msgstr "已选定（服务未启动）"
+
+msgid "Simple Shunt is selected as the main outbound, but PassWall main switch is currently off."
+msgstr "已选定简洁分流作为全局出站，但 PassWall 主开关当前处于关闭状态。"
+
+msgid "Enable Main Switch & Start"
+msgstr "开启主开关并启动"
+
+msgid "Not Set as Global Main Node"
+msgstr "未设为全局主节点"
+
+msgid "Current global main node:"
+msgstr "当前全局主节点："
+
+msgid "Click the button on the right to switch global traffic to Simple Shunt."
+msgstr "点击右侧按钮即可一键切换为简洁分流模式。"
+
+msgid "Use Simple Shunt & Start"
+msgstr "启用简洁分流并启动"
+
+msgid "Use as Global Outbound"
+msgstr "设为全局主出站"
+
+msgid "Subscribe / Import Nodes"
+msgstr "去订阅 / 导入节点"
+
+msgid "Shunt Node"
+msgstr "分流节点"
+
+msgid "Show Advanced Shunt Options"
+msgstr "⚙ 展开高级分流与规则集参数"
+
+msgid "Hide Advanced Shunt Options"
+msgstr "⚙ 收起高级分流与规则集参数"
+
+msgid "DNS takeover, FakeDNS, health probe, and rule-set source settings (pre-configured for out-of-the-box use)."
+msgstr "包含流量与 DNS 接管、FakeDNS、健康探测及规则集源设置（默认已按最佳实践配好，一般无需改动）。"
+
+msgid "Shunt Core"
+msgstr "分流核心"
+
+msgid "Sing-Box supports automatic remote .srs rule-set caching and native fallback groups; Xray uses local GeoIP/GeoSite files."
+msgstr "Sing-Box 支持自动拉取并缓存远程 .srs 规则集与原生故障回退组；Xray 使用本地 GeoIP/GeoSite 规则库。"
+
+msgid "Tip: Manage Simple Shunt channels and default outbound more intuitively on the dedicated page:"
+msgstr "提示：可在专属页面更直观地配置默认节点与各分流通道："
+
+msgid "Looking for traffic shunt rules?"
+msgstr "正在寻找分流规则设置？"
+
+msgid "To configure Domestic Direct, AI, Streaming, and Telegram routing or assign nodes per channel, use Simple Shunt."
+msgstr "如需调整国内直连、AI 服务、流媒体、Telegram 等分流通道或指定对应节点，请直接前往简洁分流页面。"
+
+msgid "When Simple Shunt takeover is enabled, custom domains, IPs, and rule sets should be configured directly in Simple Shunt."
+msgstr "启用简洁分流全局接管时，自定义直连/代理域名、IP 与规则集请直接在简洁分流中按规则配置。"
+
+msgid "Using Simple Shunt Mode"
+msgstr "正在使用简洁分流模式"
+
+msgid "Simple Shunt is currently active. After modifying the default outbound or channel rules below, click 'Save & Apply' at the bottom of the page."
+msgstr "当前正按下方规则自动分流国内外、AI、流媒体与 Telegram 流量；修改下方默认节点或规则后，点击页面底部「保存并应用」即可生效。"
+
+msgid "Simple Shunt Stopped"
+msgstr "简洁分流未启动"
+
+msgid "Simple Shunt mode is selected, but PassWall main switch is currently off."
+msgstr "当前已选定简洁分流模式，但 PassWall 总开关处于关闭状态。"
+
+msgid "Save & Start PassWall"
+msgstr "保存并启动 PassWall"
+
+msgid "Simple Shunt Not Enabled"
+msgstr "当前未启用简洁分流"
+
+msgid "Currently using:"
+msgstr "当前正在使用："
+
+msgid "Adjust rules below if needed, then click the button on the right to save all settings on this page and switch to Simple Shunt mode."
+msgstr "可先调整下方节点与分流规则，再点击右侧按钮一键保存本页全部修改并切换为简洁分流模式。"
+
+msgid "Save & Enable Simple Shunt"
+msgstr "保存并开启简洁分流"
+
+msgid "Save & Switch to Simple Shunt"
+msgstr "保存并切换为简洁分流模式"
+
+msgid "Switch to Simple Shunt Mode"
+msgstr "立即切换为简洁分流模式"

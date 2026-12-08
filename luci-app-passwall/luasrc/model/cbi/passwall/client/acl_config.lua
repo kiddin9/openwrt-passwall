@@ -161,7 +161,7 @@ o:value("0", translate("No Proxy"))
 o:value("1", translate("Proxy"))
 
 ---- TCP No Redir Ports
-local TCP_NO_REDIR_PORTS = m:get("@global_forwarding[0]", "tcp_no_redir_ports")
+local TCP_NO_REDIR_PORTS = m:get("@global_forwarding[0]", "tcp_no_redir_ports") or ""
 o = s:taboption("Proxy", Value, "tcp_no_redir_ports", translate("TCP No Redir Ports"))
 o:value("", translate("Use global config") .. "(" .. TCP_NO_REDIR_PORTS .. ")")
 o:value("disable", translate("No patterns are used"))
@@ -170,7 +170,7 @@ o:depends("mode", "1")
 o.validate = port_validate
 
 ---- UDP No Redir Ports
-local UDP_NO_REDIR_PORTS = m:get("@global_forwarding[0]", "udp_no_redir_ports")
+local UDP_NO_REDIR_PORTS = m:get("@global_forwarding[0]", "udp_no_redir_ports") or ""
 o = s:taboption("Proxy", Value, "udp_no_redir_ports", translate("UDP No Redir Ports"),
 	"<font color='red'>" ..
 		translate("Fill in the ports you don't want to be forwarded by the agent, with the highest priority.") ..
@@ -198,6 +198,24 @@ o.group = {}
 o:depends({ _hide_node_option = false, use_global_config = false })
 o.template = m:template_path("/cbi/nodes_listvalue")
 o.description = translate("Use global configuration when using the global node.")
+o.write = function(self, section, value)
+	if value and value ~= "" and m:get(value, "protocol") == "_shunt" and m:get(value, "shunt_mode") == "simple" then
+		local cur_anode = m:get(section, self.option) or ""
+		local cur_def = m:get(value, "default_node")
+		local need_auto_def = (not cur_def or cur_def == "")
+			or (cur_def ~= "_direct" and cur_def ~= "_blackhole" and not m:get(cur_def))
+			or (cur_anode ~= value and m:get(value, "default_node_auto") == "1")
+		if need_auto_def then
+			local simple_util = require "luci.passwall.util_simple_shunt"
+			local pref_def = simple_util.get_first_proxy_node_id(luci.http.formvalue("node_save_before"))
+			if pref_def then
+				m:set(value, "default_node", pref_def)
+				m:set(value, "default_node_auto", "1")
+			end
+		end
+	end
+	return ListValue.write(self, section, value)
+end
 
 current_node_id = m:get(arg[1], "node")
 local node_value = s.fields["node"]:formvalue(s.section)
@@ -221,7 +239,7 @@ else
 end
 
 ---- TCP Proxy Drop Ports
-local TCP_PROXY_DROP_PORTS = m:get("@global_forwarding[0]", "tcp_proxy_drop_ports")
+local TCP_PROXY_DROP_PORTS = m:get("@global_forwarding[0]", "tcp_proxy_drop_ports") or ""
 o = s:taboption("Proxy", Value, "tcp_proxy_drop_ports", translate("TCP Proxy Drop Ports"))
 o:value("", translate("Use global config") .. "(" .. TCP_PROXY_DROP_PORTS .. ")")
 o:value("disable", translate("No patterns are used"))
@@ -230,7 +248,7 @@ o:depends({ use_global_config = true })
 o:depends({ _acl_node_bool = "1" })
 
 ---- UDP Proxy Drop Ports
-local UDP_PROXY_DROP_PORTS = m:get("@global_forwarding[0]", "udp_proxy_drop_ports")
+local UDP_PROXY_DROP_PORTS = m:get("@global_forwarding[0]", "udp_proxy_drop_ports") or ""
 o = s:taboption("Proxy", Value, "udp_proxy_drop_ports", translate("UDP Proxy Drop Ports"))
 o:value("", translate("Use global config") .. "(" .. UDP_PROXY_DROP_PORTS .. ")")
 o:value("disable", translate("No patterns are used"))
@@ -240,7 +258,7 @@ o:depends({ use_global_config = true })
 o:depends({ _acl_node_bool = "1" })
 
 ---- TCP Redir Ports
-local TCP_REDIR_PORTS = m:get("@global_forwarding[0]", "tcp_redir_ports")
+local TCP_REDIR_PORTS = m:get("@global_forwarding[0]", "tcp_redir_ports") or ""
 o = s:taboption("Proxy", Value, "tcp_redir_ports", translate("TCP Redir Ports"), translatef("Only work with using the %s node.", "TCP"))
 o:value("", translate("Use global config") .. "(" .. TCP_REDIR_PORTS .. ")")
 o:value("1:65535", translate("All"))
@@ -252,7 +270,7 @@ o:depends({ use_global_config = true })
 o:depends({ _acl_node_bool = "1" })
 
 ---- UDP Redir Ports
-local UDP_REDIR_PORTS = m:get("@global_forwarding[0]", "udp_redir_ports")
+local UDP_REDIR_PORTS = m:get("@global_forwarding[0]", "udp_redir_ports") or ""
 o = s:taboption("Proxy", Value, "udp_redir_ports", translate("UDP Redir Ports"), translatef("Only work with using the %s node.", "UDP"))
 o:value("", translate("Use global config") .. "(" .. UDP_REDIR_PORTS .. ")")
 o:value("1:65535", translate("All"))
@@ -330,7 +348,7 @@ o.write = function(self, section, value)
 end
 
 o = s:taboption("DNS", Flag, "filter_proxy_ipv6", translate("Filter Proxy Host IPv6"), translate("Experimental feature."))
-o.default = "0"
+o.default = "1"
 o:depends({ _acl_node_bool = "1", _diff_global_node = "1" })
 
 ---- DNS Forward Mode
@@ -374,7 +392,7 @@ o.remove = function(self, section)
 end
 
 o = s:taboption("DNS", ListValue, "xray_dns_mode", translate("Request protocol"))
-o.default = "tcp"
+o.default = "doh"
 o:value("tcp", "TCP")
 o:value("udp", "UDP")
 o:value("doh", "DoH")
@@ -389,7 +407,7 @@ o.write = function(self, section, value)
 end
 
 o = s:taboption("DNS", ListValue, "singbox_dns_mode", translate("Request protocol"))
-o.default = "tcp"
+o.default = "doh"
 o:value("tcp", "TCP")
 o:value("udp", "UDP")
 o:value("doh", "DoH")
@@ -441,16 +459,22 @@ o:value("https://doh.libredns.gr/ads,116.202.176.26", "116.202.176.26 (LibreDNS-
 o.default = o.keylist[1]
 o.validate = function(self, value, t)
 	if value ~= "" then
-		value = api.trim(value)
+		value = api.trim(value):gsub("%s+", "")
 		local flag = 0
+		if value:find("[;'\"`$\\&|<>()]") then
+			flag = 1
+		end
 		local util = require "luci.util"
 		local val = util.split(value, ",")
 		local url = val[1]
+		if not url or not url:match("^https://[^/]+") then
+			flag = 1
+		end
 		val[1] = nil
 		for i = 1, #val do
 			local v = val[i]
 			if v then
-				if not api.datatypes.ipmask4(v) then
+				if not (api.datatypes.ipmask4(v) or api.datatypes.ipmask6(v)) then
 					flag = 1
 				end
 			end
@@ -623,7 +647,7 @@ if current_node.protocol == "_shunt" and current_node[".name"] ~= NODE then
 		node = current_node,
 		verify_option = s.fields["node"],
 		tab = "Shunt",
-		tab_desc = translate("Shunt Rule"),
+		tab_desc = (current_node.shunt_mode == "simple") and translate("Simple Shunt") or translate("Shunt Rule"),
 	})
 end
 

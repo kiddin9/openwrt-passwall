@@ -627,7 +627,7 @@ if IS_SHUNT_NODE and not only_global then
 
 	local t = api.uci_get_c(NODE)
 	local default_node_id = t["default_node"] or "_direct"
-	api.uci_foreach_c("shunt_rules", function(s)
+	require("luci.passwall.util_simple_shunt").foreach_shunt_compat(t, function(s)
 		local _node_id = t[s[".name"]]
 		if _node_id and t["shunt_group"] == s.group then
 			if _node_id == "_default" then
@@ -789,6 +789,10 @@ if IS_SHUNT_NODE and not only_global then
 	end
 end
 
+
+if is_file_nonzero("/tmp/smartdns/adb_list.overall") then
+	table.insert(config_lines, 'conf-file "/tmp/smartdns/adb_list.overall"')
+end
 
 if #config_lines > 0 then
 	local f_out = io.open(TMP_CONF_FILE, "w")

@@ -35,7 +35,7 @@ local security_list = { "none", "auto", "aes-128-gcm", "chacha20-poly1305", "zer
 
 local singbox_tags = api.get_singbox_tags()
 
-local singbox_version = api.get_app_version("sing-box"):match("[^v]+")
+local singbox_version = (api.get_app_version("sing-box") or ""):match("[^v]+") or ""
 local version_ge_1_14_0 = api.compare_versions(singbox_version, ">=", "1.14.0")
 local version_ge_1_15_0 = api.compare_versions(singbox_version, ">=", "1.15.0")
 
@@ -797,14 +797,14 @@ o:depends({ protocol = "naive" })
 o:depends({ protocol = "masque" })
 
 -- [[ Mux ]]--
-o = s:option(Flag, "mux", translate("Mux"))
+o = s:option(Flag, "mux", translate("Multiplex") .. " (Mux)")
 o.rmempty = false
 o:depends({ protocol = "vmess" })
 o:depends({ protocol = "vless", flow = "" })
 o:depends({ protocol = "shadowsocks", uot = "" })
 o:depends({ protocol = "trojan" })
 
-o = s:option(ListValue, "mux_type", translate("Mux"))
+o = s:option(ListValue, "mux_type", translate("Mux protocol"))
 o:value("smux")
 o:value("yamux")
 o:value("h2mux")

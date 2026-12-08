@@ -134,9 +134,9 @@ function copy_instance(var)
 			if line:find("min%-cache%-ttl") == 1 then filter = true end
 			if line:find("conf%-dir=") == 1 then
 				filter = true
-				if TMP_DNSMASQ_PATH then
-					local tmp_path = line:sub(1 + #"conf-dir=")
-					sys.call(string.format("cp -r %s/* %s/ 2>/dev/null", tmp_path, TMP_DNSMASQ_PATH))
+				local tmp_path = line:sub(1 + #"conf-dir="):match("^[^,%s]+")
+				if tmp_path and fs.stat(tmp_path, "type") == "dir" then
+					tinsert(conf_lines, "conf-dir=" .. tmp_path .. ",*.overall")
 				end
 			end
 			if line:find("address=") == 1 or (line:find("server=") == 1 and line:find("/")) then filter = nil end
@@ -346,7 +346,7 @@ function add_rule(var)
 		local SHUNT_LIST = ""
 		if IS_SHUNT_NODE then
 			local t = api.uci_get_c(NODE)
-			api.uci_foreach_c("shunt_rules", function(s)
+			require("luci.passwall.util_simple_shunt").foreach_shunt_compat(t, function(s)
 				local _node_id = t[s[".name"]]
 				if _node_id and t["shunt_group"] == s.group then
 					SHUNT_LIST = SHUNT_LIST .. (s.domain_list or "") .. (_node_id:sub(1, 1) == "_" and "not-node" or "node")
@@ -354,7 +354,7 @@ function add_rule(var)
 			end)
 		end
 		new_rules = new_rules .. api.md5_string(SHUNT_LIST)
-		return TMP_DNSMASQ_PATH .. DNSMASQ_CONF_FILE .. DEFAULT_DNS .. LOCAL_DNS .. TUN_DNS .. USE_DEFAULT_DNS .. CHINADNS_DNS .. USE_DIRECT_LIST .. USE_PROXY_LIST .. USE_BLOCK_LIST .. USE_GFW_LIST .. CHN_LIST .. DEFAULT_PROXY_MODE .. NO_PROXY_IPV6 .. address_md5 .. new_rules .. NFTFLAG
+		return (TMP_DNSMASQ_PATH or "") .. (DNSMASQ_CONF_FILE or "") .. (DEFAULT_DNS or "") .. (LOCAL_DNS or "") .. (TUN_DNS or "") .. (USE_DEFAULT_DNS or "") .. (CHINADNS_DNS or "") .. (USE_DIRECT_LIST or "") .. (USE_PROXY_LIST or "") .. (USE_BLOCK_LIST or "") .. (USE_GFW_LIST or "") .. (CHN_LIST or "") .. (DEFAULT_PROXY_MODE or "") .. (NO_PROXY_IPV6 or "") .. address_md5 .. new_rules .. (NFTFLAG or "0")
 	end
 
 	local dnsmasq_default_dns
@@ -660,25 +660,34 @@ function add_rule(var)
 		--分流规则
 		if IS_SHUNT_NODE and USE_CHINADNS_NG == "0" and only_global ~= 1 then
 			local t = api.uci_get_c(NODE)
-			local default_node_id = t["default_node"] or "_direct"
-			api.uci_foreach_c("shunt_rules", function(s)
+			require("luci.passwall.util_simple_shunt").foreach_shunt_compat(t, function(s)
 				local _node_id = t[s[".name"]]
 				if _node_id and t["shunt_group"] == s.group then
 					if _node_id == "_default" then
-						_node_id = default_node_id
+						_node_id = t["default_node"] or "_direct"
 					end
 
-					fwd_dns = TUN_DNS
+					local is_block = (_node_id == "_blackhole")
+					local is_direct = (_node_id == "_direct")
+					fwd_dns = is_direct and LOCAL_DNS or TUN_DNS
 
-					local sets = {
-						setflag_4 .. "psw_shunt",
-						setflag_6 .. "psw_shunt6"
-					}
-					if FLAG ~= "default" then
+					local sets
+					if is_direct then
 						sets = {
-							setflag_4 .. "psw_" .. FLAG .. "_shunt",
-							setflag_6 .. "psw_" .. FLAG .. "_shunt6"
+							setflag_4 .. "psw_white",
+							setflag_6 .. "psw_white6"
 						}
+					elseif not is_block then
+						sets = {
+							setflag_4 .. "psw_shunt",
+							setflag_6 .. "psw_shunt6"
+						}
+						if FLAG ~= "default" then
+							sets = {
+								setflag_4 .. "psw_" .. FLAG .. "_shunt",
+								setflag_6 .. "psw_" .. FLAG .. "_shunt6"
+							}
+						end
 					end
 
 					local domain_list = s.domain_list or ""
@@ -693,18 +702,28 @@ function add_rule(var)
 									line = string.match(line, ":([^:]+)$")
 								end
 								line = api.get_std_domain(line)
-								add_excluded_domain(line)
-								set_domain_dns(line, fwd_dns)
-								set_domain_ipset(line, table.concat(sets, ","))
+								if line ~= "" and not line:find("#") then
+									add_excluded_domain(line)
+									if is_block then
+										set_domain_address(line, "")
+									else
+										set_domain_dns(line, fwd_dns)
+										set_domain_ipset(line, table.concat(sets, ","))
+									end
+								end
 							end
 						end
 					end
 
-					if USE_GFW_LIST == "1" and CHN_LIST == "0" and USE_GEOVIEW == "1" and geosite_arg ~= "" then  --仅GFW模式解析geosite
+					if not is_direct and USE_GFW_LIST == "1" and CHN_LIST == "0" and USE_GEOVIEW == "1" and geosite_arg ~= "" then  --仅GFW模式解析非直连geosite
 						local code, out = foreach_geosite(geosite_arg, function(line)
 							add_excluded_domain(line)
-							set_domain_dns(line, fwd_dns)
-							set_domain_ipset(line, table.concat(sets, ","))
+							if is_block then
+								set_domain_address(line, "")
+							else
+								set_domain_dns(line, fwd_dns)
+								set_domain_ipset(line, table.concat(sets, ","))
+							end
 						end)
 						if code == 0 then
 							log(string.format("  - 解析分流规则(%s) Geosite 完成", s.remarks))
@@ -714,7 +733,7 @@ function add_rule(var)
 						end
 					end
 
-					if _node_id ~= "_direct" and _node_id ~= "_blackhole" then
+					if not is_direct and not is_block then
 						log(string.format("  - Sing-Box/Xray分流规则(%s)：%s", s.remarks, fwd_dns or "默认"))
 					end
 				end
@@ -795,6 +814,8 @@ function add_rule(var)
 			tinsert(conf_lines, string.format("conf-dir=%s", TMP_DNSMASQ_PATH))
 		end
 		if dnsmasq_default_dns then
+			tinsert(conf_lines, "server=/use-application-dns.net/")
+			tinsert(conf_lines, "server=/_dns.resolver.arpa/")
 			for s in string.gmatch(dnsmasq_default_dns, '[^' .. "," .. ']+') do
 				tinsert(conf_lines, string.format("server=%s", s))
 			end

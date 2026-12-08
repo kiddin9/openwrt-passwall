@@ -16,8 +16,48 @@ local GLOBAL = {
 	VPS_EXCLUDE = {}
 }
 
+local REMOTE_GEO_BASE = "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo"
+
+local function get_system_ntp_domains()
+	local list, seen = {}, {}
+	pcall(function()
+		api.uci:foreach("system", "timeserver", function(s)
+			local srvs = s.server
+			if type(srvs) == "string" then srvs = { srvs } end
+			if type(srvs) == "table" then
+				for _, v in ipairs(srvs) do
+					v = (api.trim(v or "")):lower()
+					if v ~= "" and not api.is_ip(v) and api.datatypes.hostname(v) and not seen[v] then
+						seen[v] = true
+						list[#list + 1] = v
+					end
+				end
+			end
+		end)
+	end)
+	return list
+end
+
+local KNOWN_DOH_IPS = {
+	["cloudflare-dns.com"] = "1.1.1.1",
+	["one.one.one.one"] = "1.1.1.1",
+	["security.cloudflare-dns.com"] = "1.1.1.2",
+	["family.cloudflare-dns.com"] = "1.1.1.3",
+	["dns.google"] = "8.8.8.8",
+	["dns64.dns.google"] = "8.8.8.8",
+	["dns.quad9.net"] = "9.9.9.9",
+	["doh.opendns.com"] = "208.67.222.222",
+	["dns.adguard-dns.com"] = "94.140.14.14",
+	["dns.adguard.com"] = "94.140.14.14",
+	["dns.alidns.com"] = "223.5.5.5",
+	["doh.pub"] = "1.12.12.12",
+	["dot.pub"] = "1.12.12.12",
+	["doh.360.cn"] = "101.226.4.6",
+}
+
 local GEO_VAR = {
 	OK = nil,
+	WARNED = nil,
 	DIR = nil,
 	SITE_PATH = nil,
 	IP_PATH = nil,
@@ -26,19 +66,46 @@ local GEO_VAR = {
 	TO_SRS_PATH = CACHE_PATH .."/singbox_srss/"
 }
 
+local function init_geo_paths()
+	if not GEO_VAR.DIR then
+		GEO_VAR.DIR = (api.uci_get_c("@global_rules[0]", "v2ray_location_asset") or "/usr/share/v2ray/"):gsub("/+$", "")
+		GEO_VAR.SITE_PATH = GEO_VAR.DIR .. "/geosite.dat"
+		GEO_VAR.IP_PATH = GEO_VAR.DIR .. "/geoip.dat"
+	end
+end
+
+local function can_use_local_geo(prefix)
+	init_geo_paths()
+	local dat_path = (prefix == "geosite") and GEO_VAR.SITE_PATH or GEO_VAR.IP_PATH
+	if not dat_path or (fs.stat(dat_path, "size") or 0) == 0 then
+		return false
+	end
+	if not GEO_VAR.OK then
+		GEO_VAR.OK = (api.finded_com("geoview") and api.compare_versions(api.get_app_version("geoview"), ">=", "0.1.10")) and 1 or 0
+	end
+	if GEO_VAR.OK == 1 then
+		if not fs.access(GEO_VAR.TO_SRS_PATH) then
+			fs.mkdirr(GEO_VAR.TO_SRS_PATH)
+		end
+		return true
+	end
+	return false
+end
+
 function check_geoview()
+	init_geo_paths()
 	if not GEO_VAR.OK then
 		-- Only get once
 		GEO_VAR.OK = (api.finded_com("geoview") and api.compare_versions(api.get_app_version("geoview"), ">=", "0.1.10")) and 1 or 0
 	end
 	if GEO_VAR.OK == 0 then
-		api.log("！！！注意：缺少 Geoview 组件或版本过低，Sing-Box 分流无法启用！")
+		if not GEO_VAR.WARNED then
+			GEO_VAR.WARNED = true
+			api.log("提示：未检测到可用的 Geoview 组件，Sing-Box 本地 Geo 转换将自动回退为远程 .srs 规则集。")
+		end
 	else
-		GEO_VAR.DIR = GEO_VAR.DIR or (api.uci_get_c("@global_rules[0]", "v2ray_location_asset") or "/usr/share/v2ray/"):match("^(.*)/")
-		GEO_VAR.SITE_PATH = GEO_VAR.SITE_PATH or (GEO_VAR.DIR .. "/geosite.dat")
-		GEO_VAR.IP_PATH = GEO_VAR.IP_PATH or (GEO_VAR.DIR .. "/geoip.dat")
 		if not fs.access(GEO_VAR.TO_SRS_PATH) then
-			fs.mkdir(GEO_VAR.TO_SRS_PATH)
+			fs.mkdirr(GEO_VAR.TO_SRS_PATH)
 		end
 	end
 	return GEO_VAR.OK
@@ -1246,9 +1313,13 @@ function gen_config(var)
 	local local_http_username = var["local_http_username"]
 	local local_http_password = var["local_http_password"]
 	local dns_listen_port = var["dns_listen_port"]
+	local direct_dns_listen_port = var["direct_dns_listen_port"]
 	local direct_dns_port = var["direct_dns_port"]
 	local direct_dns_udp_server = var["direct_dns_udp_server"]
 	local direct_dns_tcp_server = var["direct_dns_tcp_server"]
+	local direct_dns_doh = var["direct_dns_doh"]
+	local direct_dns_http3 = var["direct_dns_http3"]
+	local bootstrap_dns_server = var["bootstrap_dns_server"]
 	local direct_dns_query_strategy = var["direct_dns_query_strategy"]
 	local remote_dns_udp_server = var["remote_dns_udp_server"]
 	local remote_dns_udp_port = var["remote_dns_udp_port"]
@@ -1318,6 +1389,9 @@ function gen_config(var)
 						if rs then
 							rule_set_tag = "rs_" .. rule_set_tag
 						end
+						if _type == "remote" then
+							COMMON.has_remote_rs = true
+						end
 						result = {
 							type = _type,
 							tag = rule_set_tag,
@@ -1335,8 +1409,42 @@ function gen_config(var)
 	end
 
 	function geo_rule_set(prefix, rule_name)
-		local output_srs_file = "local:" .. GEO_VAR.TO_SRS_PATH .. prefix .. "-" .. rule_name .. ".srs"
-		return parse_rule_set(output_srs_file)
+		if not prefix or not rule_name or rule_name == "" then
+			return nil
+		end
+		if can_use_local_geo(prefix) then
+			local srs_path = GEO_VAR.TO_SRS_PATH .. prefix .. "-" .. rule_name .. ".srs"
+			if not NO_RUN and not fs.access(srs_path) then
+				local geo_path = (prefix == "geosite") and GEO_VAR.SITE_PATH or GEO_VAR.IP_PATH
+				geo_convert_srs({
+					["geo_path"] = geo_path,
+					["prefix"] = prefix,
+					["rule_name"] = rule_name,
+				})
+			end
+			if NO_RUN or fs.access(srs_path) then
+				if prefix == "geosite" then
+					GEO_VAR.SITE_TAGS[rule_name] = true
+				else
+					GEO_VAR.IP_TAGS[rule_name] = true
+				end
+				return parse_rule_set("local:" .. srs_path)
+			end
+			if run_in_global and not NO_RUN then
+				api.log(string.format("  - 本地 %s.dat 未包含或无法转换 [%s]，已自动回退远程 .srs 规则集", prefix, rule_name))
+			end
+		end
+		local safe_name = rule_name:gsub("@", "_at_"):gsub("!", "_not_"):gsub("[^%w_%-]", "_")
+		local encoded_name = rule_name:lower():gsub("@", "%%40")
+		COMMON.has_remote_rs = true
+		return {
+			type = "remote",
+			tag = "geo_rs_" .. prefix .. "_" .. safe_name,
+			format = "binary",
+			url = REMOTE_GEO_BASE .. "/" .. prefix .. "/" .. encoded_name .. ".srs",
+			update_interval = "1d",
+			http_client = version_ge_1_14_0 and "remote_http_client" or nil,
+		}
 	end
 
 	if node_id then
@@ -1345,6 +1453,11 @@ function gen_config(var)
 			if server_host and server_port then
 				node.address = server_host
 				node.port = server_port
+			end
+			if run_in_global and node.protocol == "_shunt" and api.get_cache_var("FAILOVER_SHUNT_NODE") == node_id then
+				node.default_node = "socks_failover"
+				node.default_fallback_nodes = nil
+				node.default_proxy_tag = nil
 			end
 		end
 
@@ -1437,7 +1550,7 @@ function gen_config(var)
 					protocol = "socks",
 					address = "127.0.0.1",
 					port = section.port,
-					uot = "1"
+					uot = section.uot or "1"
 				}
 			end
 			if section[".type"] == "nodes" then
@@ -1665,7 +1778,35 @@ function gen_config(var)
 
 		rules = {}
 
-		if node and node.protocol == "_shunt" then
+		if node and node.protocol == "_shunt" and node.shunt_mode == "simple" then
+			inner_fakedns = node.fakedns or "0"
+			local simple_util = require "luci.passwall.util_simple_shunt"
+			local spl_res = simple_util.build_singbox_simple({
+				flag = flag,
+				node = node,
+				outbounds = outbounds,
+				rules = rules,
+				dns_domain_rules = dns_domain_rules,
+				add_rule_set = add_rule_set,
+				geo_rule_set = geo_rule_set,
+				GEO_VAR = GEO_VAR,
+				get_node_by_id = get_node_by_id,
+				gen_outbound_get_tag = gen_outbound_get_tag,
+				singbox_settings = singbox_settings,
+				redir_port = redir_port,
+				tcp_proxy_way = tcp_proxy_way,
+				local_socks_port = local_socks_port,
+				version_ge_1_14_0 = version_ge_1_14_0,
+				no_run = NO_RUN,
+				run_in_global = run_in_global,
+			})
+			COMMON.default_outbound_tag = spl_res.default_outbound_tag
+			COMMON.ruleset_download_tag = spl_res.download_detour_tag
+			COMMON.has_remote_rs = spl_res.has_remote_rs
+			if spl_res.default_fakedns then
+				remote_dns_fake = true
+			end
+		elseif node and node.protocol == "_shunt" then
 			inner_fakedns = node.fakedns or "0"
 
 			local function gen_shunt_node(rule_name, _node_id)
@@ -1730,12 +1871,12 @@ function gen_config(var)
 				local ip_list = read_proxy_list("/etc/passwall/rules/proxy_ip")
 
 				local bin = api.finded_com("geoview")
+				local gfw_rule
 				if bin then
-					local geo_file = (api.uci_get_c("@global_rules[0]", "v2ray_location_asset") or "/usr/share/v2ray/"):match("^(.*)/") .. "/geosite.dat"
-					local gfw_rule
-					if sys.call('"' .. bin .. '" -type geosite -input "' .. geo_file .. '" 2>/dev/null | grep -q "^GFW$"') == 0 then
+					local geo_file = (api.uci_get_c("@global_rules[0]", "v2ray_location_asset") or "/usr/share/v2ray/"):gsub("/+$", "") .. "/geosite.dat"
+					if (fs.stat(geo_file, "size") or 0) > 0 and sys.call('"' .. bin .. '" -type geosite -input "' .. geo_file .. '" 2>/dev/null | grep -q "^GFW$"') == 0 then
 						gfw_rule = "geosite:gfw"
-					elseif api.compare_versions(api.get_app_version("geoview"), ">=", "0.2.8") then
+					elseif api.compare_versions(api.get_app_version("geoview"), ">=", "0.2.8") and (fs.stat("/usr/share/passwall/rules/gfwlist", "size") or 0) > 0 then
 						local output = GEO_VAR.TO_SRS_PATH .. "geosite-gfw.srs"
 						if not fs.access(output) then
 							fs.mkdirr(GEO_VAR.TO_SRS_PATH)
@@ -1745,10 +1886,9 @@ function gen_config(var)
 						end
 						gfw_rule = fs.access(output) and ("rule-set:local:" .. output) or nil
 					end
-					if gfw_rule then
-						domain_list = (domain_list == "") and gfw_rule or domain_list .. "\n" .. gfw_rule
-					end
 				end
+				gfw_rule = gfw_rule or "geosite:gfw"
+				domain_list = (domain_list == "") and gfw_rule or domain_list .. "\n" .. gfw_rule
 
 				if domain_list ~= "" or ip_list ~= "" then
 					node["GFW_Mode_List"] = "_default"
@@ -1888,7 +2028,9 @@ function gen_config(var)
 								local _geosite = w:sub(1 + #"geosite:")  --适配srs
 								local t = geo_rule_set("geosite", _geosite)
 								if t then
-									GEO_VAR.SITE_TAGS[_geosite] = true
+									if t.type == "local" then
+										GEO_VAR.SITE_TAGS[_geosite] = true
+									end
 									add_rule_set(t)
 									table.insert(rule_set, t.tag)
 									table.insert(domain_table.rule_set, t.tag)
@@ -1938,7 +2080,9 @@ function gen_config(var)
 								else
 									local t = geo_rule_set("geoip", _geoip)
 									if t then
-										GEO_VAR.IP_TAGS[_geoip] = true
+										if t.type == "local" then
+											GEO_VAR.IP_TAGS[_geoip] = true
+										end
 										add_rule_set(t)
 										table.insert(rule_set, t.tag)
 									end
@@ -1989,7 +2133,7 @@ function gen_config(var)
 		route.final = COMMON.default_outbound_tag
 	end
 
-	if dns_listen_port then
+	if dns_listen_port or direct_dns_listen_port then
 		dns = {
 			servers = {},
 			rules = {},
@@ -2000,115 +2144,149 @@ function gen_config(var)
 		}
 
 		local default_outTag = COMMON.default_outbound_tag
-
-		if dns_socks_address and dns_socks_port then
-			default_outTag = "dns_socks_out"
-			table.insert(outbounds, 1, {
-				type = "socks",
-				tag = default_outTag,
-				server = dns_socks_address,
-				server_port = tonumber(dns_socks_port)
-			})
-		end
-
-		remote_strategy = "prefer_ipv6"
-		if remote_dns_query_strategy == "UseIPv4" then
-			remote_strategy = "ipv4_only"
-		elseif remote_dns_query_strategy == "UseIPv6" then
-			remote_strategy = "ipv6_only"
-		end
-
-		local remote_server = {
-			tag = "remote",
-			domain_resolver = "direct",
-			detour = default_outTag,
-		}
-
-		if remote_dns_udp_server then
-			local server_port = tonumber(remote_dns_udp_port) or 53
-			remote_server.type = "udp"
-			remote_server.server = remote_dns_udp_server
-			remote_server.server_port = server_port
-			if remote_dns_quic then
-				remote_server.type = "quic"
-				remote_server.server_port = tonumber(remote_dns_udp_port) or 853
-			end
-		elseif remote_dns_tcp_server then
-			local server_port = tonumber(remote_dns_tcp_port) or 53
-			remote_server.type = "tcp"
-			remote_server.server = remote_dns_tcp_server
-			remote_server.server_port = server_port
-			if remote_dns_tls then
-				remote_server.type = "tls"
-				remote_server.server_port = tonumber(remote_dns_tcp_port) or 853
-			end
-		elseif remote_dns_doh then
-			local _a = api.parseDoH(remote_dns_doh)
-			if _a then
-				remote_server.type = "https"
-				if remote_dns_http3 then
-					remote_server.type = "h3"
+		if not default_outTag or default_outTag == "direct" or default_outTag == "block" then
+			if COMMON.ruleset_download_tag and COMMON.ruleset_download_tag ~= "direct" and COMMON.ruleset_download_tag ~= "block" then
+				default_outTag = COMMON.ruleset_download_tag
+			elseif outbounds then
+				local first_node
+				for _, v in ipairs(outbounds) do
+					if v.type == "urltest" or (not v["_flag_proxy_tag"] and v["_id"] and v.server and (v.server_port or v.server_ports)) then
+						first_node = first_node or v.tag
+						if v.type == "urltest" then
+							default_outTag = v.tag
+							break
+						end
+					end
 				end
-				remote_server.server = _a.hostname
-				remote_server.server_port = _a.port or 443
-				remote_server.path = _a.pathname or ""
+				if not default_outTag or default_outTag == "direct" or default_outTag == "block" then
+					default_outTag = first_node or default_outTag
+				end
+			end
+		end
+		local remote_server = {}
 
-				if api.datatypes.hostname(_a.hostname) then
-					if _a.hostip then
-						if not hosts_predefined then hosts_predefined = {} end
-						hosts_predefined[_a.hostname] = _a.hostip
-						remote_server_domain_resolver = "hosts"
-					else
-						GLOBAL.DNS_HOSTNAME[_a.hostname] = true
-						remote_server_domain_resolver = "direct"
+		if dns_listen_port then
+			if dns_socks_address and dns_socks_port then
+				default_outTag = "dns_socks_out"
+				table.insert(outbounds, 1, {
+					type = "socks",
+					tag = default_outTag,
+					server = dns_socks_address,
+					server_port = tonumber(dns_socks_port)
+				})
+			end
+
+			remote_strategy = "prefer_ipv6"
+			if remote_dns_query_strategy == "UseIPv4" then
+				remote_strategy = "ipv4_only"
+			elseif remote_dns_query_strategy == "UseIPv6" then
+				remote_strategy = "ipv6_only"
+			end
+
+			remote_server = {
+				tag = "remote",
+				domain_resolver = "direct",
+				detour = default_outTag,
+			}
+
+			if remote_dns_udp_server then
+				local server_port = tonumber(remote_dns_udp_port) or 53
+				remote_server.type = "udp"
+				remote_server.server = remote_dns_udp_server
+				remote_server.server_port = server_port
+				if remote_dns_quic then
+					remote_server.type = "quic"
+					remote_server.server_port = tonumber(remote_dns_udp_port) or 853
+				end
+			elseif remote_dns_tcp_server then
+				local server_port = tonumber(remote_dns_tcp_port) or 53
+				remote_server.type = "tcp"
+				remote_server.server = remote_dns_tcp_server
+				remote_server.server_port = server_port
+				if remote_dns_tls then
+					remote_server.type = "tls"
+					remote_server.server_port = tonumber(remote_dns_tcp_port) or 853
+				end
+			elseif remote_dns_doh then
+				local _a = api.parseDoH(remote_dns_doh)
+				if _a then
+					remote_server.type = "https"
+					if remote_dns_http3 then
+						remote_server.type = "h3"
+					end
+					remote_server.server = _a.hostname
+					remote_server.server_port = _a.port or 443
+					remote_server.path = _a.pathname or ""
+
+					if not api.is_ip(_a.hostname) and api.datatypes.hostname(_a.hostname) then
+						local rip = _a.hostip or KNOWN_DOH_IPS[_a.hostname:lower()]
+						if rip then
+							if not hosts_predefined then hosts_predefined = {} end
+							hosts_predefined[_a.hostname] = rip
+							remote_server_domain_resolver = "hosts"
+						elseif default_outTag and default_outTag ~= "direct" and default_outTag ~= "block" and not api.is_local_ip(_a.hostname) then
+							table.insert(dns.servers, {
+								tag = "remote_bootstrap",
+								type = "tcp",
+								server = "1.1.1.1",
+								server_port = 53,
+								detour = default_outTag,
+							})
+							remote_server_domain_resolver = "remote_bootstrap"
+						else
+							GLOBAL.DNS_HOSTNAME[_a.hostname] = true
+							remote_server_domain_resolver = "direct"
+						end
 					end
 				end
 			end
-		end
 
-		if api.is_local_ip(remote_server.server) then  --dns为本地ip，不走代理
-			remote_server.detour = "direct"
-		end
-
-		if remote_server_domain_resolver then
-			remote_server.domain_resolver = remote_server_domain_resolver
-		end
-
-		table.insert(dns.servers, remote_server)
-
-		fakedns_tag = "remote_fakeip"
-		if remote_dns_fake or inner_fakedns == "1" then
-			table.insert(dns.servers, {
-				tag = fakedns_tag,
-				type = "fakeip",
-				inet4_range = "198.18.0.0/16",
-				inet6_range = "2001:2::/48",
-			})
-
-			if not experimental then
-				experimental = {}
+			if api.is_local_ip(remote_server.server) then  --dns为本地ip，不走代理
+				remote_server.detour = "direct"
 			end
-			experimental.cache_file = {
-				enabled = true,
-				store_fakeip = true,
-				path = api.CACHE_PATH .. "/singbox_" .. flag .. ".db"
-			}
+
+			if remote_server_domain_resolver then
+				remote_server.domain_resolver = remote_server_domain_resolver
+			end
+
+			table.insert(dns.servers, remote_server)
+
+			fakedns_tag = "remote_fakeip"
+			if remote_dns_fake or inner_fakedns == "1" then
+				table.insert(dns.servers, {
+					tag = fakedns_tag,
+					type = "fakeip",
+					inet4_range = "198.18.0.0/16",
+					inet6_range = "2001:2::/48",
+				})
+
+				if not experimental then
+					experimental = {}
+				end
+				experimental.cache_file = {
+					enabled = true,
+					store_fakeip = true,
+					path = api.CACHE_PATH .. "/singbox_" .. (flag or "global") .. ".db"
+				}
+			end
 		end
 
-		if direct_dns_udp_server or direct_dns_tcp_server then
-			local domain = {}
-			local nodes_domain_text = sys.exec([[uci show passwall | sed -n "s/.*\.address='\([^']*\)'/\1/p" | sort -u]])
-			string.gsub(nodes_domain_text, '[^' .. "\r\n" .. ']+', function(w)
-				w = (w or ""):lower()
-				if not api.vps_domain_exclude(w) and api.datatypes.hostname(w) and not GLOBAL.VPS_EXCLUDE[w] then
-					table.insert(domain, w)
+		if direct_dns_udp_server or direct_dns_tcp_server or direct_dns_doh then
+			if dns_listen_port then
+				local domain = {}
+				local nodes_domain_text = sys.exec([[uci show passwall | sed -n "s/.*\.address='\([^']*\)'/\1/p" | sort -u]])
+				string.gsub(nodes_domain_text, '[^' .. "\r\n" .. ']+', function(w)
+					w = (w or ""):lower()
+					if not api.vps_domain_exclude(w) and api.datatypes.hostname(w) and not GLOBAL.VPS_EXCLUDE[w] then
+						table.insert(domain, w)
+					end
+				end)
+				if #domain > 0 then
+					table.insert(dns_domain_rules, 1, {
+						outboundTag = "direct",
+						domain = domain
+					})
 				end
-			end)
-			if #domain > 0 then
-				table.insert(dns_domain_rules, 1, {
-					outboundTag = "direct",
-					domain = domain
-				})
 			end
 
 			direct_strategy = "prefer_ipv6"
@@ -2118,41 +2296,108 @@ function gen_config(var)
 				direct_strategy = "ipv6_only"
 			end
 
-			local direct_dns_server, port, type
-			if direct_dns_udp_server then
-				port = tonumber(direct_dns_port) or 53
-				direct_dns_server = direct_dns_udp_server
-				type = "udp"
-			elseif direct_dns_tcp_server then
-				port = tonumber(direct_dns_port) or 53
-				direct_dns_server = direct_dns_tcp_server
-				type = "tcp"
-			end
+			if direct_dns_doh then
+				local _d = api.parseDoH(direct_dns_doh)
+				if _d then
+					local has_direct_boot_srv = false
+					local function ensure_direct_bootstrap_srv()
+						if has_direct_boot_srv then return end
+						local boot_raw = (bootstrap_dns_server and bootstrap_dns_server ~= "") and bootstrap_dns_server or "223.5.5.5"
+						local boot_addr, boot_port = boot_raw:match("^([^#]+)#(%d+)$")
+						if not boot_addr then boot_addr, boot_port = boot_raw, "53" end
+						if boot_addr:find("^127%.") or boot_addr == "::1" or boot_addr == "0.0.0.0" then boot_addr, boot_port = "223.5.5.5", "53" end
+						table.insert(dns.servers, {
+							tag = "direct_bootstrap",
+							type = "udp",
+							server = boot_addr,
+							server_port = tonumber(boot_port) or 53,
+							detour = "direct",
+						})
+						has_direct_boot_srv = true
+					end
 
+					local direct_srv = {
+						tag = "direct",
+						type = (direct_dns_http3 == "1") and "h3" or "https",
+						server = _d.hostname,
+						server_port = _d.port or 443,
+						path = _d.pathname or "",
+						detour = "direct",
+					}
+					if not api.is_ip(_d.hostname) and api.datatypes.hostname(_d.hostname) then
+						local dip = _d.hostip or KNOWN_DOH_IPS[_d.hostname:lower()]
+						if dip then
+							if not hosts_predefined then hosts_predefined = {} end
+							hosts_predefined[_d.hostname] = dip
+							direct_srv.domain_resolver = "hosts"
+						else
+							ensure_direct_bootstrap_srv()
+							direct_srv.domain_resolver = "direct_bootstrap"
+						end
+					end
+					local ntp_doms = get_system_ntp_domains()
+					if #ntp_doms > 0 then
+						ensure_direct_bootstrap_srv()
+						dns._ntp_bootstrap_domains = ntp_doms
+					end
+					table.insert(dns.servers, direct_srv)
+				else
+					table.insert(dns.servers, {
+						tag = "direct",
+						type = "local",
+						detour = "direct",
+					})
+				end
+			else
+				local direct_dns_server, port, type
+				if direct_dns_udp_server then
+					port = tonumber(direct_dns_port) or 53
+					direct_dns_server = direct_dns_udp_server
+					type = "udp"
+				elseif direct_dns_tcp_server then
+					port = tonumber(direct_dns_port) or 53
+					direct_dns_server = direct_dns_tcp_server
+					type = "tcp"
+				end
+
+				table.insert(dns.servers, {
+					tag = "direct",
+					type = type,
+					server = direct_dns_server,
+					server_port = port,
+					detour = "direct",
+				})
+			end
+		else
 			table.insert(dns.servers, {
 				tag = "direct",
-				type = type,
-				server = direct_dns_server,
-				server_port = port,
+				type = "local",
 				detour = "direct",
 			})
 		end
 
-		local default_dns_flag = "remote"
-		if dns_socks_address and dns_socks_port then
-		else
-			if node_id and redir_port then
-				local node = get_node_by_id(node_id)
-				if node.protocol == "_shunt" then
-					if node.default_node == "_direct" then
+		local default_dns_flag = dns_listen_port and "remote" or "direct"
+		if dns_listen_port then
+			if dns_socks_address and dns_socks_port then
+			else
+				if node_id and redir_port then
+					local node = get_node_by_id(node_id)
+				if node and node.protocol == "_shunt" then
+					if COMMON.default_outbound_tag == "direct" or (node.shunt_mode ~= "simple" and (node.default_node or "_direct") == "_direct") then
 						default_dns_flag = "direct"
 					end
 				end
-			else default_dns_flag = "direct"
+				else default_dns_flag = "direct"
+				end
+			end
+		end
+		if not direct_dns_doh and dns_listen_port then
+			for _, nd in ipairs(get_system_ntp_domains()) do
+				GLOBAL.DNS_HOSTNAME[nd] = true
 			end
 		end
 		dns.final = default_dns_flag
-		dns.strategy = "prefer_ipv6"
+		dns.strategy = dns_listen_port and ((default_dns_flag == "direct") and (direct_strategy or "prefer_ipv6") or (remote_strategy or "prefer_ipv6")) or (direct_strategy or "prefer_ipv6")
 
 		--按分流顺序DNS
 		if dns_domain_rules and #dns_domain_rules > 0 then
@@ -2214,14 +2459,21 @@ function gen_config(var)
 							end
 						end
 						dns_rule.client_subnet = remote_dns_client_ip
-						if value.outboundTag ~= COMMON.default_outbound_tag and (remote_server.address or remote_server.server) then
-							local remote_dns_server = api.clone(remote_server)
-							remote_dns_server.tag = value.shunt_tag
+						if value.outboundTag ~= default_outTag and (remote_server.address or remote_server.server) then
+							dns_detour_servers = dns_detour_servers or {}
 							local is_local = (remote_server.address and api.is_local_ip(remote_server.address)) or
 									(remote_server.server and api.is_local_ip(remote_server.server))  --dns为本地ip，不走代理
-							remote_dns_server.detour = is_local and "direct" or value.outboundTag
-							table.insert(dns.servers, remote_dns_server)
-							dns_rule.server = remote_dns_server.tag
+							local detour_target = is_local and "direct" or value.outboundTag
+							local srv_tag = dns_detour_servers[detour_target]
+							if not srv_tag then
+								local remote_dns_server = api.clone(remote_server)
+								srv_tag = value.shunt_tag
+								remote_dns_server.tag = srv_tag
+								remote_dns_server.detour = detour_target
+								table.insert(dns.servers, remote_dns_server)
+								dns_detour_servers[detour_target] = srv_tag
+							end
+							dns_rule.server = srv_tag
 						end
 						if value.fakedns then
 							local fakedns_dns_rule = api.clone(dns_rule)
@@ -2281,21 +2533,60 @@ function gen_config(var)
 			}
 			table.insert(dns.rules, remote_dns_rule)
 		end
-		local dns_in_inbound = {
-			type = "direct",
-			tag = "dns-in",
-			listen = "127.0.0.1",
-			listen_port = tonumber(dns_listen_port),
-		}
-		table.insert(inbounds, dns_in_inbound)
-		table.insert(route.rules, {
-			action = "sniff",
-			inbound = dns_in_inbound.tag
-		})
-		table.insert(route.rules, 1, {
-			action = "hijack-dns",
-			inbound = dns_in_inbound.tag
-		})
+		if dns_listen_port then
+			local dns_in_inbound = {
+				type = "direct",
+				tag = "dns-in",
+				listen = "127.0.0.1",
+				listen_port = tonumber(dns_listen_port),
+			}
+			table.insert(inbounds, dns_in_inbound)
+			table.insert(route.rules, {
+				action = "sniff",
+				inbound = dns_in_inbound.tag
+			})
+			table.insert(route.rules, 1, {
+				action = "hijack-dns",
+				inbound = dns_in_inbound.tag
+			})
+		end
+		if direct_dns_listen_port then
+			local direct_dns_inbound = {
+				type = "direct",
+				tag = "direct-dns-in",
+				listen = "127.0.0.1",
+				listen_port = tonumber(direct_dns_listen_port),
+			}
+			table.insert(inbounds, direct_dns_inbound)
+			table.insert(route.rules, {
+				action = "sniff",
+				inbound = direct_dns_inbound.tag
+			})
+			table.insert(route.rules, 1, {
+				action = "hijack-dns",
+				inbound = direct_dns_inbound.tag
+			})
+			table.insert(dns.rules, 1, {
+				inbound = direct_dns_inbound.tag,
+				action = "route",
+				server = "direct",
+			})
+			if direct_strategy == "ipv4_only" then
+				table.insert(dns.rules, 1, {
+					inbound = direct_dns_inbound.tag,
+					query_type = { "AAAA" },
+					action = "predefined",
+					rcode = "NOERROR",
+				})
+			elseif direct_strategy == "ipv6_only" then
+				table.insert(dns.rules, 1, {
+					inbound = direct_dns_inbound.tag,
+					query_type = { "A" },
+					action = "predefined",
+					rcode = "NOERROR",
+				})
+			end
+		end
 	end
 
 	if not dns then
@@ -2322,15 +2613,31 @@ function gen_config(var)
 			domain = v.domain,
 		})
 	end
+	if dns._ntp_bootstrap_domains then
+		table.insert(dns.rules, 1, {
+			action = "route",
+			domain = dns._ntp_bootstrap_domains,
+			server = "direct_bootstrap",
+		})
+		dns._ntp_bootstrap_domains = nil
+	end
 	if next(GLOBAL.DNS_HOSTNAME) then
 		local hostname = {}
 		for line, _ in pairs(GLOBAL.DNS_HOSTNAME) do
 			table.insert(hostname, line)
 		end
 		table.insert(dns.rules, 1, {
+			action = "route",
 			query_type = { "A", "AAAA" },
 			domain = hostname,
 			server = "direct"
+		})
+	end
+	if dns_listen_port then
+		table.insert(dns.rules, 1, {
+			domain_suffix = { "use-application-dns.net", "_dns.resolver.arpa" },
+			action = "predefined",
+			rcode = "NXDOMAIN",
 		})
 	end
 
@@ -2368,13 +2675,23 @@ function gen_config(var)
 		end
 	end
 
+	if COMMON.has_remote_rs then
+		if not experimental then experimental = {} end
+		if not experimental.cache_file then
+			experimental.cache_file = {
+				enabled = true,
+				path = api.CACHE_PATH .. "/singbox_" .. (flag or "global") .. ".db"
+			}
+		end
+	end
+
 	local http_clients
 	if outbounds then
-		local proxy_tag = COMMON.default_outbound_tag
-		if proxy_tag == "block" or proxy_tag == "direct" then  -- 如默认节点是特殊节点，则选一个可用节点作为出口(urltest优先)
+		local proxy_tag = COMMON.ruleset_download_tag or COMMON.default_outbound_tag
+		if not proxy_tag or proxy_tag == "block" or proxy_tag == "direct" then  -- 如默认节点是特殊节点，则选一个可用节点作为出口(urltest优先)
 			local first_node
 			for _, v in ipairs(outbounds) do
-				if not v["_flag_proxy_tag"] and not v.detour and v["_id"] and ((v.server and (v.server_port or v.server_ports)) or v.type == "urltest") then
+				if v.type == "urltest" or (not v["_flag_proxy_tag"] and v["_id"] and v.server and (v.server_port or v.server_ports)) then
 					first_node = first_node or v.tag
 					if v.type == "urltest" then
 						proxy_tag = v.tag
@@ -2382,8 +2699,28 @@ function gen_config(var)
 					end
 				end
 			end
-			if proxy_tag == COMMON.default_outbound_tag then
+			if not proxy_tag or proxy_tag == "block" or proxy_tag == "direct" then
 				proxy_tag = first_node
+			end
+		end
+		local has_proxy_outbound = (proxy_tag ~= nil and proxy_tag ~= "" and proxy_tag ~= "direct" and proxy_tag ~= "block")
+		if not has_proxy_outbound then
+			proxy_tag = "direct"
+		end
+		if route.rule_set then
+			local gh_proxy = not has_proxy_outbound and (api.uci_get_c("@global_rules[0]", "gh_proxy_url") or "") or nil
+			local simple_util = not has_proxy_outbound and require("luci.passwall.util_simple_shunt") or nil
+			for _, rs in ipairs(route.rule_set) do
+				if rs.type == "remote" then
+					if not has_proxy_outbound and rs.url and simple_util then
+						rs.url = simple_util.rewrite_direct_ruleset_url(rs.url, gh_proxy)
+					end
+					if version_ge_1_14_0 then
+						rs.http_client = has_proxy_outbound and "remote_http_client" or "direct_http_client"
+					elseif has_proxy_outbound and not rs.download_detour then
+						rs.download_detour = proxy_tag
+					end
+				end
 			end
 		end
 		http_clients = {
@@ -2466,10 +2803,7 @@ function gen_config(var)
 								reserved = value.reserved
 							}
 						},
-						domain_resolver = {
-							server = "direct",
-							strategy = value.domain_strategy
-						},
+						domain_resolver = value.domain_resolver,
 						detour = value.detour
 					}
 					endpoints[#endpoints + 1] = endpoint
@@ -2514,8 +2848,10 @@ function gen_proto_config(var)
 		}
 		if local_socks_username and local_socks_password and local_socks_username ~= "" and local_socks_password ~= "" then
 			inbound.users = {
-				username = local_socks_username,
-				password = local_socks_password
+				{
+					username = local_socks_username,
+					password = local_socks_password
+				}
 			}
 		end
 		table.insert(inbounds, inbound)
