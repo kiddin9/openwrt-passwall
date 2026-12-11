@@ -468,6 +468,7 @@ local api = require "luci.passwall.api"
 			dom.card.classList.remove("is-dark");
 		}
 		if (dom.titleTxt) dom.titleTxt.textContent = activeOpts.title || I18N.title;
+		if (dom.goBtn) dom.goBtn.textContent = activeOpts.goText || I18N.goSettings;
 		dom.spinner.style.display = "inline-block";
 		dom.goBtn.style.display = "none";
 		dom.pauseBtn.style.display = "none";
