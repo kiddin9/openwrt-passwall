@@ -26,7 +26,32 @@ local is_applying = (luci.http.formvalue("cbi.apply") == "1" or map.redirect_aft
 			} catch (e) {}
 		}
 
+		function switchQueryTab() {
+			try {
+				var qTab = new URLSearchParams(window.location.search).get("tab");
+				if (!qTab) return false;
+				var li = document.querySelector('ul.cbi-tabmenu > li[id$=".' + qTab + '"], ul.cbi-tabmenu > li[data-tab="' + qTab + '"]');
+				if (!li) return false;
+				var m = li.id && li.id.match(/^tab\.(.+)\.([^.]+)$/);
+				if (m && typeof cbi_t_switch === "function") {
+					try { cbi_t_switch(m[1], m[2]); } catch (e) {}
+				}
+				var link = li.querySelector("a") || li;
+				if (link && !li.classList.contains("cbi-tab")) {
+					link.click();
+				}
+				if (window.history && window.history.replaceState) {
+					var u = new URL(window.location.href);
+					u.searchParams.delete("tab");
+					window.history.replaceState(null, "", u.pathname + (u.search || "") + (u.hash || ""));
+				}
+				return true;
+			} catch (e) {}
+			return false;
+		}
+
 		function restoreActiveTabs(consume) {
+			if (switchQueryTab()) return;
 			if (window.location.hash) return;
 			try {
 				var raw = sessionStorage.getItem(TAB_STORE_KEY);
@@ -116,4 +141,69 @@ local is_applying = (luci.http.formvalue("cbi.apply") == "1" or map.redirect_aft
 	});
 </script>
 <%- end %>
+<style>
+	.pw-adv-hidden {
+		display: none !important;
+	}
+	.pw-collapse-btn {
+		appearance: none;
+		border: 1px solid rgba(59, 130, 246, 0.35);
+		background: rgba(59, 130, 246, 0.08);
+		color: #2563eb;
+		font-size: 12.5px;
+		font-weight: 600;
+		padding: 4px 12px;
+		border-radius: 6px;
+		cursor: pointer;
+		transition: background 0.15s ease;
+	}
+	.pw-collapse-btn:hover {
+		background: rgba(59, 130, 246, 0.15);
+	}
+</style>
+<script type="text/javascript">
+	(function() {
+		function findFieldRows(fieldNames) {
+			var rows = [];
+			(fieldNames || []).forEach(function(fn) {
+				var sels = [
+					'div.cbi-value[data-name="' + fn + '"]',
+					'div.cbi-value[id$="-' + fn + '"]',
+					'div.cbi-value[id$=".' + fn + '"]'
+				];
+				document.querySelectorAll(sels.join(",")).forEach(function(el) {
+					if (rows.indexOf(el) === -1) rows.push(el);
+				});
+			});
+			return rows;
+		}
+		window.pwSetCollapsibleState = function(btnId, fieldNames, collapsed) {
+			var rows = findFieldRows(fieldNames);
+			rows.forEach(function(el) {
+				el.classList.toggle("pw-adv-hidden", !!collapsed);
+			});
+			var btn = document.getElementById(btnId);
+			if (btn) {
+				btn.setAttribute("data-collapsed", collapsed ? "1" : "0");
+				var showTxt = btn.getAttribute("data-show-text") || "";
+				var hideTxt = btn.getAttribute("data-hide-text") || showTxt;
+				btn.textContent = (collapsed ? showTxt + " ▾" : hideTxt + " ▴");
+			}
+		};
+		window.pwToggleCollapsible = function(btnId, fieldNames) {
+			var btn = document.getElementById(btnId);
+			var isCollapsed = !btn || btn.getAttribute("data-collapsed") !== "0";
+			window.pwSetCollapsibleState(btnId, fieldNames, !isCollapsed);
+		};
+		window.pwInitCollapsibleGroup = function(btnId, fieldNames, startCollapsed) {
+			var apply = function() {
+				var btn = document.getElementById(btnId);
+				var cur = (btn && btn.getAttribute("data-collapsed") === "0") ? false : !!startCollapsed;
+				window.pwSetCollapsibleState(btnId, fieldNames, cur);
+			};
+			apply();
+			setTimeout(apply, 120);
+		};
+	})();
+</script>
 <%+passwall/global/subscribe_modal%>

@@ -110,10 +110,23 @@ local function split_filter_keywords(list)
 	return keywords
 end
 
+local function derive_keyword_mode(explicit_mode, d_list, k_list)
+	if explicit_mode == "0" or explicit_mode == "1" or explicit_mode == "2" or explicit_mode == "3" or explicit_mode == "4" then
+		return explicit_mode
+	end
+	if #d_list > 0 and #k_list > 0 then return "3"
+	elseif #d_list > 0 then return "1"
+	elseif #k_list > 0 then return "2"
+	end
+	return "0"
+end
+
+local _g_discard = split_filter_keywords(uci_get("@global_subscribe[0]", "filter_discard_list"))
+local _g_keep = split_filter_keywords(uci_get("@global_subscribe[0]", "filter_keep_list"))
 local DEFAULT_FILTER_KEYWORD = {
-	mode = uci_get("@global_subscribe[0]", "filter_keyword_mode") or "0",
-	discard_list = split_filter_keywords(uci_get("@global_subscribe[0]", "filter_discard_list")),
-	keep_list = split_filter_keywords(uci_get("@global_subscribe[0]", "filter_keep_list"))
+	mode = derive_keyword_mode(uci_get("@global_subscribe[0]", "filter_keyword_mode"), _g_discard, _g_keep),
+	discard_list = _g_discard,
+	keep_list = _g_keep
 }
 -- 取节点使用core类型（节点订阅页面未设置时，自动取默认）
 local DEFAULT_SS_TYPE = api.get_core("ss_type", {{has_singbox,"sing-box"},{has_xray,"xray"}})
@@ -742,27 +755,28 @@ local function processData(szType, content, add_mode, group, sub_cfg)
 		if sub_cfg.allowInsecure and sub_cfg.allowInsecure ~= "1" then
 			sub_allowinsecure = nil
 		end
-		local ss_type = sub_cfg.ss_type or "global"
+		local sub_def_core = (sub_cfg.default_core_type and sub_cfg.default_core_type ~= "global") and sub_cfg.default_core_type or nil
+		local ss_type = (sub_cfg.ss_type and sub_cfg.ss_type ~= "global") and sub_cfg.ss_type or (sub_def_core or "global")
 		if ss_type ~= "global" and core_has[ss_type] then
 			sub_ss_type = ss_type
 		end
-		local trojan_type = sub_cfg.trojan_type or "global"
+		local trojan_type = (sub_cfg.trojan_type and sub_cfg.trojan_type ~= "global") and sub_cfg.trojan_type or (sub_def_core or "global")
 		if trojan_type ~= "global" and core_has[trojan_type] then
 			sub_trojan_type = trojan_type
 		end
-		local vmess_type = sub_cfg.vmess_type or "global"
+		local vmess_type = (sub_cfg.vmess_type and sub_cfg.vmess_type ~= "global") and sub_cfg.vmess_type or (sub_def_core or "global")
 		if vmess_type ~= "global" and core_has[vmess_type] then
 			sub_vmess_type = vmess_type
 		end
-		local vless_type = sub_cfg.vless_type or "global"
+		local vless_type = (sub_cfg.vless_type and sub_cfg.vless_type ~= "global") and sub_cfg.vless_type or (sub_def_core or "global")
 		if vless_type ~= "global" and core_has[vless_type] then
 			sub_vless_type = vless_type
 		end
-		local hysteria2_type = sub_cfg.hysteria2_type or "global"
+		local hysteria2_type = (sub_cfg.hysteria2_type and sub_cfg.hysteria2_type ~= "global") and sub_cfg.hysteria2_type or (sub_def_core or "global")
 		if hysteria2_type ~= "global" and core_has[hysteria2_type] then
 			sub_hysteria2_type = hysteria2_type
 		end
-		local other_type = sub_cfg.other_type or "global"
+		local other_type = (sub_cfg.other_type and sub_cfg.other_type ~= "global") and sub_cfg.other_type or (sub_def_core or "global")
 		if other_type ~= "global" and core_has[other_type] then
 			sub_other_type = other_type
 		end

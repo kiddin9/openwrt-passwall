@@ -154,24 +154,31 @@ local sid = "@global[0]"
 	async function go() {
 		const _status = document.getElementsByClassName('_socks_status');
 		for (let i = 0; i < _status.length; i++) {
-			const id = _status[i].getAttribute("socks_id");
+			const stEl = _status[i];
+			const id = stEl.getAttribute("socks_id");
+			const isActive = stEl.getAttribute("data-active") === "1";
+			const socks = stEl.querySelector('._socks');
+			const http = stEl.querySelector('._http');
+			if (!isActive) {
+				if (socks) { socks.textContent = "○"; socks.style.color = "#94a3b8"; }
+				if (http) { http.textContent = "○"; http.style.color = "#94a3b8"; }
+				continue;
+			}
 			XHR.get('<%=api.url("socks_status")%>', {
 					index: i,
 					id: id
 				},
 				function(x, result) {
-					if (!result || !_status[i]) return;
-					const socks = _status[i].querySelector('._socks');
-					const http = _status[i].querySelector('._http');
+					if (!result || !stEl) return;
 					if (socks) {
-						socks.textContent = result.socks_status ? "✓" : "X";
+						socks.textContent = result.socks_status ? "✓" : "✗";
 						socks.style.fontWeight = "bold";
-						socks.style.color = result.socks_status ? "green" : "red";
+						socks.style.color = result.socks_status ? "#16a34a" : "#dc2626";
 					}
 					if (http) {
-						http.textContent = result.http_status ? "✓" : "X";
+						http.textContent = result.http_status ? "✓" : "✗";
 						http.style.fontWeight = "bold";
-						http.style.color = result.http_status ? "green" : "red";
+						http.style.color = result.http_status ? "#16a34a" : "#dc2626";
 					}
 				}
 			);
@@ -212,7 +219,7 @@ local sid = "@global[0]"
 
 				const m = cbid.match(/\.node$/);
 				if (m) {
-					html += '<a href="#" onclick="window.open(\'' + '<%=api.url("get_redir_log")%>?id=default' + '\', \'_blank\')"><%:Log%></a>';
+					html += '<a href="<%=api.url("log")%>?type=node"><%:Log%></a>';
 				}
 
 				html = '<div class="node-actions" style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; margin-left:4px;">' + html + '</div>'
@@ -242,7 +249,10 @@ local sid = "@global[0]"
 					if (!node_select) continue;
 
 					let html = '<a href="#" onclick="try{sessionStorage.setItem(\'pw_global_active_tab\',\'Socks\');}catch(e){} return to_edit_node(this, \'socks\');"><%:Edit%></a>';
-					html += '<a href="#" onclick="window.open(\'' + '<%=api.url("get_socks_log")%>?name=' + id.replace("cbi-<%=appname%>-", "") + '\', \'_blank\')"><%:Log%></a>';
+					const stDom = row.querySelector('._socks_status');
+					if (stDom && stDom.getAttribute("data-has-log") === "1") {
+						html += '<a href="#" onclick="window.open(\'' + '<%=api.url("get_socks_log")%>?name=' + id.replace("cbi-<%=appname%>-", "") + '\', \'_blank\')"><%:Log%></a>';
+					}
 
 					node_select.insertAdjacentHTML("afterend",
 						'<div class="node-actions" style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; margin-left:4px;">'

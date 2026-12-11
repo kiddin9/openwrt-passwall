@@ -267,10 +267,10 @@ local api = require "luci.passwall.api"
 	}
 
 	function classifyMsg(msg) {
-		if (/失败|发生错误|异常中断|无法|未获取到可用|请求跳过/.test(msg)) return "pw-sub-msg-err";
-		if (/没有变化|无需更新/.test(msg)) return "pw-sub-msg-muted";
+		if (/失败|发生错误|异常中断|无法|未获取到可用|请求跳过|校验不一致/.test(msg)) return "pw-sub-msg-err";
+		if (/没有变化|无需更新|版本一致/.test(msg)) return "pw-sub-msg-muted";
 		if (/丢弃|跳过|内容为空/.test(msg)) return "pw-sub-msg-warn";
-		if (/订阅完毕|成功解析|已自动开启|更新【|刷新订阅/.test(msg)) return "pw-sub-msg-ok";
+		if (/订阅完毕|规则更新完毕|更新成功|下载成功|成功解析|已自动开启|更新【|刷新订阅/.test(msg)) return "pw-sub-msg-ok";
 		return "pw-sub-msg-info";
 	}
 
@@ -313,7 +313,7 @@ local api = require "luci.passwall.api"
 				'<div class="pw-sub-modal-head">' +
 					'<div class="pw-sub-modal-title-wrap">' +
 						'<span class="pw-sub-spinner" id="pw_sub_spinner"></span>' +
-						'<h3 class="pw-sub-modal-title">' + escapeHtml(I18N.title) + '</h3>' +
+						'<h3 class="pw-sub-modal-title" id="pw_sub_title_txt">' + escapeHtml(I18N.title) + '</h3>' +
 					'</div>' +
 					'<div class="pw-sub-modal-actions">' +
 						'<button type="button" class="pw-sub-btn pw-sub-btn-primary" id="pw_sub_go_btn" style="display:none;">' + escapeHtml(I18N.goSettings) + '</button>' +
@@ -331,6 +331,7 @@ local api = require "luci.passwall.api"
 		dom = {
 			mask: mask,
 			card: mask.querySelector(".pw-sub-modal-card"),
+			titleTxt: mask.querySelector("#pw_sub_title_txt"),
 			spinner: mask.querySelector("#pw_sub_spinner"),
 			goBtn: mask.querySelector("#pw_sub_go_btn"),
 			closeBtn: mask.querySelector("#pw_sub_close_btn"),
@@ -389,10 +390,20 @@ local api = require "luci.passwall.api"
 	}
 
 	function startCountdown(statusKind) {
+		var cls = (statusKind === "warn") ? "is-warn" : "is-ok";
+		if (activeOpts && activeOpts.autoRedirect === false) {
+			dom.statusTxt.className = "pw-sub-status-text " + cls;
+			dom.statusTxt.textContent = (statusKind === "warn")
+				? (activeOpts.warnText || I18N.warnTpl.replace("%s", "0"))
+				: (activeOpts.doneText || I18N.doneTpl.replace("%s", "0"));
+			dom.pauseBtn.style.display = "none";
+			return;
+		}
 		var target = (activeOpts && activeOpts.redirectUrl) || SETTINGS_URL;
 		var remain = (activeOpts && activeOpts.countdownSec) || (statusKind === "warn" ? 8 : 5);
-		var tpl = (statusKind === "warn") ? I18N.warnTpl : I18N.doneTpl;
-		var cls = (statusKind === "warn") ? "is-warn" : "is-ok";
+		var tpl = (statusKind === "warn")
+			? ((activeOpts && activeOpts.warnTpl) || I18N.warnTpl)
+			: ((activeOpts && activeOpts.doneTpl) || I18N.doneTpl);
 
 		dom.statusTxt.className = "pw-sub-status-text " + cls;
 		dom.statusTxt.textContent = tpl.replace("%s", remain);
@@ -411,7 +422,8 @@ local api = require "luci.passwall.api"
 
 	function pollStatus() {
 		if (!dom || !dom.mask.classList.contains("is-open")) return;
-		fetch(STATUS_URL + "?_t=" + Date.now(), {
+		var pollUrl = (activeOpts && activeOpts.statusUrl) || STATUS_URL;
+		fetch(pollUrl + "?_t=" + Date.now(), {
 			method: "GET",
 			cache: "no-store",
 			credentials: "same-origin"
@@ -425,10 +437,10 @@ local api = require "luci.passwall.api"
 			if (res && res.running === false && res.status !== "idle") {
 				isFinished = true;
 				dom.spinner.style.display = "none";
-				dom.goBtn.style.display = "inline-block";
+				dom.goBtn.style.display = (activeOpts && activeOpts.autoRedirect === false) ? "none" : "inline-block";
 				if (res.status === "error") {
 					dom.statusTxt.className = "pw-sub-status-text is-error";
-					dom.statusTxt.textContent = I18N.errMsg;
+					dom.statusTxt.textContent = (activeOpts && activeOpts.errMsg) || I18N.errMsg;
 					dom.pauseBtn.style.display = "none";
 				} else {
 					startCountdown(res.status === "warn" ? "warn" : "ok");
@@ -455,11 +467,12 @@ local api = require "luci.passwall.api"
 		} else {
 			dom.card.classList.remove("is-dark");
 		}
+		if (dom.titleTxt) dom.titleTxt.textContent = activeOpts.title || I18N.title;
 		dom.spinner.style.display = "inline-block";
 		dom.goBtn.style.display = "none";
 		dom.pauseBtn.style.display = "none";
 		dom.statusTxt.className = "pw-sub-status-text is-running";
-		dom.statusTxt.textContent = I18N.running;
+		dom.statusTxt.textContent = activeOpts.runningText || I18N.running;
 		dom.logBox.innerHTML = "";
 
 		dom.mask.classList.add("is-open");
