@@ -523,6 +523,10 @@ if failover_lua then
 	})
 end
 
+s:tab("Socks", translate("Socks Config"))
+o = s:taboption("Socks", Flag, "socks_enabled", "Socks " .. translate("Main switch"))
+o.rmempty = false
+
 s:tab("log", translate("Log"))
 o = s:taboption("log", Flag, "log_node", translate("Enable Node Log"))
 o.default = "0"
@@ -581,10 +585,6 @@ o.cfgvalue = function(t, n)
 	return string.format('<font color="red">%s</font>', translate("It is recommended to disable logging during regular use to reduce system overhead."))
 end
 
-s:tab("faq", "FAQ")
-o = s:taboption("faq", DummyValue, "")
-o.template = m:template_path("/global/faq")
-
 s:tab("maintain", translate("Maintain"))
 o = s:taboption("maintain", DummyValue, "")
 o.template = m:template_path("/global/backup")
@@ -592,10 +592,7 @@ o.template = m:template_path("/global/backup")
 m:appendTemplate("/include/node_change", { verify_option = s.fields["node"], shunt_list = api.jsonc.stringify(shunt_list) })
 
 -- [[ Socks Server ]]--
-o = s:taboption("Main", Flag, "socks_enabled", "Socks " .. translate("Main switch"))
-o.rmempty = false
-
-s2 = m:section(TypedSection, "socks", translate("Socks Config"))
+s2 = m:section(TypedSection, "socks")
 s2.template = "cbi/tblsection"
 s2.sortable = true
 s2.anonymous = true

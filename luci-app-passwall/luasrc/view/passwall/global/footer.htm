@@ -5,6 +5,10 @@ local appname = map.config
 local sid = "@global[0]"
 -%>
 <style>
+#cbi-<%=appname%>-socks:not(.pw-socks-mounted) {
+	display: none !important;
+}
+
 #cbi-<%=appname%>-socks .td.cbi-value-field > div {
 	white-space: nowrap;
 }
@@ -69,6 +73,56 @@ local sid = "@global[0]"
 <script type="text/javascript">
 	//<![CDATA[
 	let global_id = "<%=sid%>";
+
+	function mountSocksTab() {
+		const socks = document.getElementById("cbi-<%=appname%>-socks");
+		if (!socks) return;
+		const container = document.getElementById("container.<%=appname%>." + global_id + ".Socks")
+			|| document.querySelector('[id^="container.<%=appname%>."][id$=".Socks"]')
+			|| document.querySelector('.cbi-tabcontainer[data-tab="Socks"]');
+		if (container && socks.parentElement !== container) {
+			container.appendChild(socks);
+		}
+		socks.classList.add("pw-socks-mounted");
+		if (!socks._pwTabEventsBound) {
+			socks._pwTabEventsBound = true;
+			socks.addEventListener("click", function(ev) {
+				const t = ev.target;
+				if (t && (t.classList.contains("cbi-button-add") || t.classList.contains("cbi-button-remove") || t.classList.contains("cbi-button-edit"))) {
+					try { sessionStorage.setItem("pw_global_active_tab", "Socks"); } catch (e) {}
+				}
+			});
+		}
+	}
+
+	function activateSocksTabIfNeeded() {
+		let wantSocks = (window.location.hash === "#Socks");
+		try {
+			if (sessionStorage.getItem("pw_global_active_tab") === "Socks") {
+				wantSocks = true;
+				sessionStorage.removeItem("pw_global_active_tab");
+			}
+		} catch (e) {}
+		if (!wantSocks) return;
+		if (typeof cbi_t_switch === "function") {
+			try { cbi_t_switch("<%=appname%>." + global_id, "Socks"); } catch (e) {}
+		}
+		const tabEl = document.getElementById("tab.<%=appname%>." + global_id + ".Socks")
+			|| document.querySelector('li[data-tab="Socks"]');
+		if (tabEl) {
+			const link = tabEl.querySelector("a") || tabEl;
+			link.click();
+		}
+		if (window.location.hash === "#Socks" && window.history && window.history.replaceState) {
+			window.history.replaceState(null, "", window.location.pathname + window.location.search);
+		}
+	}
+
+	mountSocksTab();
+	document.addEventListener("DOMContentLoaded", function() {
+		mountSocksTab();
+		setTimeout(activateSocksTabIfNeeded, 50);
+	});
 
 	function to_edit_node(btn, stype) {
 		if (!btn) return;
@@ -172,24 +226,22 @@ local sid = "@global[0]"
 			}
 		}
 
+		mountSocksTab();
 		const socks = document.getElementById("cbi-<%=appname%>-socks");
 		if (socks) {
-			const socks_enabled_dom = document.getElementById("cbi-<%=appname%>-" + global_id + "-socks_enabled");
-			const descr = socks.getElementsByClassName("cbi-section-descr")[0];
-			if (descr && socks_enabled_dom) descr.replaceWith(socks_enabled_dom);
 			const rows = socks.getElementsByClassName("cbi-section-table-row");
 			for (let i = 0; i < rows.length; i++) {
 				try {
 					const row = rows[i];
 					const id = row.id;
-					if (!id) continue;
+					if (!id || row.querySelector(".node-actions")) continue;
 					let dom_id = id + "-node";
 					const cbid = dom_id.replace("cbi-", "cbid-").replace(new RegExp("-", 'g'), ".");
 					dom_id = cbid + ".main";
 					const node_select = document.getElementById(dom_id);
 					if (!node_select) continue;
 
-					let html = '<a href="#" onclick="return to_edit_node(this, \'socks\');"><%:Edit%></a>';
+					let html = '<a href="#" onclick="try{sessionStorage.setItem(\'pw_global_active_tab\',\'Socks\');}catch(e){} return to_edit_node(this, \'socks\');"><%:Edit%></a>';
 					html += '<a href="#" onclick="window.open(\'' + '<%=api.url("get_socks_log")%>?name=' + id.replace("cbi-<%=appname%>-", "") + '\', \'_blank\')"><%:Log%></a>';
 
 					node_select.insertAdjacentHTML("afterend",

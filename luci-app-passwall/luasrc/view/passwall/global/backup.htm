@@ -40,6 +40,26 @@ local api = map.api
 	</div>
 </div>
 
+<%
+local hide_menu_label = (translate("Hide in main menu:"):gsub("[:：]$", ""))
+local show_menu_label = (translate("Show in main menu:"):gsub("[:：]$", ""))
+-%>
+<div class="cbi-value">
+	<label class="cbi-value-title"><%=hide_menu_label%></label>
+	<div class="cbi-value-field">
+		<input class="btn cbi-button cbi-button-reset" type="button" onclick="pw_hide_menu()" value="<%=hide_menu_label%>" />
+		<span style="margin-left:8px;font-size:0.9em;opacity:0.85;"><%:Browser access:%> <a id="_pw_hide_url" href="#" onclick="pw_hide_menu(); return false;"></a></span>
+	</div>
+</div>
+
+<div class="cbi-value">
+	<label class="cbi-value-title"><%=show_menu_label%></label>
+	<div class="cbi-value-field">
+		<input class="btn cbi-button cbi-button-apply" type="button" onclick="window.location.href = pw_show_url" value="<%=show_menu_label%>" />
+		<span style="margin-left:8px;font-size:0.9em;opacity:0.85;"><%:Browser access:%> <a id="_pw_show_url" href="#"></a></span>
+	</div>
+</div>
+
 <div id="upload-modal" class="up-modal" style="display:none;">
 	<div class="up-modal-content">
 		<h3><%:Restore Backup File%></h3>
@@ -282,4 +302,25 @@ local api = map.api
 		reader.readAsArrayBuffer(file);
 	}
 
+
+	var pw_hide_url = window.location.origin + "<%=api.url("hide")%>";
+	var pw_show_url = window.location.origin + "<%=api.url("show")%>";
+
+	function pw_hide_menu() {
+		if (confirm('<%:Are you sure to hide?%>') === true) {
+			window.location.href = pw_hide_url;
+		}
+	}
+
+	(function() {
+		var hideLink = document.getElementById("_pw_hide_url");
+		if (hideLink) {
+			hideLink.textContent = pw_hide_url;
+		}
+		var showLink = document.getElementById("_pw_show_url");
+		if (showLink) {
+			showLink.href = pw_show_url;
+			showLink.textContent = pw_show_url;
+		}
+	})();
 </script>
