@@ -52,23 +52,9 @@ local api = map.api
 	background: rgba(239, 68, 68, 0.14);
 	border-color: rgba(239, 68, 68, 0.36);
 }
-@media (prefers-color-scheme: dark) {
-	.pw-fo-pill.is-guarding { color: #4ade80; }
-	.pw-fo-pill.is-switched { color: #fbbf24; }
-	.pw-fo-pill.is-error { color: #f87171; }
-}
-html[data-darkmode="true"] .pw-fo-pill.is-guarding,
-html[data-argon-mode="dark"] .pw-fo-pill.is-guarding,
-html[data-theme="dark"] .pw-fo-pill.is-guarding,
-body[data-theme="dark"] .pw-fo-pill.is-guarding { color: #4ade80; }
-html[data-darkmode="true"] .pw-fo-pill.is-switched,
-html[data-argon-mode="dark"] .pw-fo-pill.is-switched,
-html[data-theme="dark"] .pw-fo-pill.is-switched,
-body[data-theme="dark"] .pw-fo-pill.is-switched { color: #fbbf24; }
-html[data-darkmode="true"] .pw-fo-pill.is-error,
-html[data-argon-mode="dark"] .pw-fo-pill.is-error,
-html[data-theme="dark"] .pw-fo-pill.is-error,
-body[data-theme="dark"] .pw-fo-pill.is-error { color: #f87171; }
+html[data-darkmode="true"] .pw-fo-pill.is-guarding { color: #4ade80; }
+html[data-darkmode="true"] .pw-fo-pill.is-switched { color: #fbbf24; }
+html[data-darkmode="true"] .pw-fo-pill.is-error { color: #f87171; }
 .pw-fo-dot {
 	width: 8px;
 	height: 8px;
@@ -153,13 +139,7 @@ body[data-theme="dark"] .pw-fo-pill.is-error { color: #f87171; }
 	padding: 0;
 	text-decoration: underline;
 }
-@media (prefers-color-scheme: dark) {
-	.pw-fo-link-btn { color: #60a5fa; }
-}
-html[data-darkmode="true"] .pw-fo-link-btn,
-html[data-argon-mode="dark"] .pw-fo-link-btn,
-html[data-theme="dark"] .pw-fo-link-btn,
-body[data-theme="dark"] .pw-fo-link-btn { color: #60a5fa; }
+html[data-darkmode="true"] .pw-fo-link-btn { color: #60a5fa; }
 .pw-fo-drawer {
 	margin-top: 10px;
 	padding-top: 10px;
