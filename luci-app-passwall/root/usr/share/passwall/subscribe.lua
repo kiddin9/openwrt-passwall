@@ -26,16 +26,45 @@ local ssub, slen, schar, sbyte, sformat, sgsub = string.sub, string.len, string.
 
 -- [[ 逻辑锁 Start ]] --
 if not arg[1] then os.exit(0) end
+local is_manual_session = (arg[1] == "start" and arg[3] == "manual")
+local SUB_LOG_FILE = api.CACHE_PATH .. "/sub_manual.log"
+local SUB_STATE_FILE = api.CACHE_PATH .. "/sub_manual.state"
+
+local function write_sub_state(st)
+	if not is_manual_session then return end
+	fs.mkdirr(api.CACHE_PATH)
+	fs.writefile(SUB_STATE_FILE, st .. "|" .. tostring(os.time()))
+end
+
+local function append_sub_log(msg)
+	if not is_manual_session then return end
+	local clean = tostring(msg or ""):gsub("%s+$", "")
+	if clean == "" then return end
+	fs.mkdirr(api.CACHE_PATH)
+	local f = io.open(SUB_LOG_FILE, "a")
+	if f then
+		f:write(os.date("%Y-%m-%d %H:%M:%S ") .. clean .. "\n")
+		f:close()
+	end
+end
+
 -- Both update scripts use the same lockf lock; the kernel releases it on exit.
 local update_lock = api.nixio.open(api.LOCK_PREFIX .. "_sub_rule.lock", api.nixio.open_flags("rdwr", "creat"))
 if not update_lock then
 	api.log("无法打开订阅/规则更新锁，退出。")
+	append_sub_log("无法打开订阅/规则更新锁，退出。")
+	write_sub_state("error")
 	os.exit(1)
 end
 -- Scheduled updates wait for the lock; manual requests may skip a busy lock.
 if not update_lock:lock("tlock") then
 	if arg[3] ~= "cron" then
+		local holder = update_lock:read(1) or ""
 		api.log("订阅或规则更新正在运行，本次请求跳过。")
+		if holder ~= "s" then
+			append_sub_log("规则更新正在后台运行，本次订阅请求跳过，请稍候再试。")
+			write_sub_state("error")
+		end
 		os.exit(0)
 	end
 	local running = ({s = "订阅", r = "规则更新"})[update_lock:read(1)] or "订阅/规则更新"
@@ -49,10 +78,16 @@ end
 -- Record the running task in the same file: s = subscription, r = rule update.
 update_lock:write("s")
 update_lock:seek(0)
+if is_manual_session then
+	fs.mkdirr(api.CACHE_PATH)
+	fs.writefile(SUB_LOG_FILE, "")
+	write_sub_state("running")
+end
 api.uci:revert(c_config)
 math.randomseed(os.time() + math.floor(os.clock() * 1000))
 local restart_required = false
 local quick_start = arg[4] == "quickstart"
+local sub_total_cnt, sub_ok_cnt, sub_fail_cnt = 0, 0, 0
 -- [[ 逻辑锁 End ]] --
 
 local has_ssr = api.is_finded("ssr-local") and api.is_finded("ssr-redir")
@@ -141,6 +176,9 @@ local log = function(...)
 		print(result)
 	else
 		api.log(...)
+		if is_manual_session then
+			append_sub_log(table.concat({...}, " "))
+		end
 	end
 end
 
@@ -2491,6 +2529,7 @@ local execute = function()
 		end
 
 		local manual_sub = arg[3] == "manual"
+		sub_total_cnt = #subscribe_list
 
 		for index, value in ipairs(subscribe_list) do
 			local cfgid = value[".name"]
@@ -2586,6 +2625,7 @@ local execute = function()
 					local new_md5 = #parsed_nodes > 0 and api.md5_string(md5_content) or ""
 					-- 节点集合和最终生效的 DNS 都未变化时，跳过节点重写与服务重启。
 					if not manual_sub and new_md5 ~= "" and old_md5 == new_md5 then
+						sub_ok_cnt = sub_ok_cnt + 1
 						log_buffer = nil -- 无物理变动，直接丢弃暂存的丢弃与计数明细
 						log('订阅:【' .. remark .. '】没有变化，无需更新。')
 					else
@@ -2593,12 +2633,15 @@ local execute = function()
 						flush_log_buffer()
 						-- 暂存有效节点及其 MD5，完成节点更新后再一起写入配置。
 						if #parsed_nodes > 0 then
+							sub_ok_cnt = sub_ok_cnt + 1
 							nodeResult[#nodeResult + 1] = {
 								remark = remark,
 								list = parsed_nodes,
 								sub_cfg = value,
 								md5 = new_md5
 							}
+						else
+							sub_fail_cnt = sub_fail_cnt + 1
 						end
 					end
 				else
@@ -2610,6 +2653,7 @@ local execute = function()
 			end
 		end
 		if #fail_list > 0 then
+			sub_fail_cnt = sub_fail_cnt + #fail_list
 			for index, value in ipairs(fail_list) do
 				log(string.format('【%s】订阅失败，可能是订阅地址无效，或是网络问题，请诊断！[%s]', (value.remark or ""), tostring(value.http_code or 0)))
 			end
@@ -2654,8 +2698,10 @@ local execute = function()
 end
 
 if arg[1] == "start" then
+	local sub_had_exception = false
 	log('开始订阅...')
 	xpcall(execute, function(e)
+		sub_had_exception = true
 		flush_log_buffer()
 		log(e)
 		if type(debug) == "table" and type(debug.traceback) == "function" then
@@ -2664,6 +2710,15 @@ if arg[1] == "start" then
 		log('订阅发生错误。')
 	end)
 	log('订阅完毕...\n')
+	if is_manual_session then
+		if sub_had_exception or (sub_ok_cnt == 0 and (sub_fail_cnt > 0 or sub_total_cnt == 0)) then
+			write_sub_state("error")
+		elseif sub_fail_cnt > 0 then
+			write_sub_state("warn")
+		else
+			write_sub_state("ok")
+		end
+	end
 elseif arg[1] == "add" then
 	local f = assert(io.open("/tmp/links.conf", 'r'))
 	local raw = f:read('*all')

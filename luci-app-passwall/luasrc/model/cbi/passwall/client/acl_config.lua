@@ -238,25 +238,6 @@ else
 	o:depends({ _acl_node_bool = "1" })
 end
 
----- TCP Proxy Drop Ports
-local TCP_PROXY_DROP_PORTS = m:get("@global_forwarding[0]", "tcp_proxy_drop_ports") or ""
-o = s:taboption("Proxy", Value, "tcp_proxy_drop_ports", translate("TCP Proxy Drop Ports"))
-o:value("", translate("Use global config") .. "(" .. TCP_PROXY_DROP_PORTS .. ")")
-o:value("disable", translate("No patterns are used"))
-o.validate = port_validate
-o:depends({ use_global_config = true })
-o:depends({ _acl_node_bool = "1" })
-
----- UDP Proxy Drop Ports
-local UDP_PROXY_DROP_PORTS = m:get("@global_forwarding[0]", "udp_proxy_drop_ports") or ""
-o = s:taboption("Proxy", Value, "udp_proxy_drop_ports", translate("UDP Proxy Drop Ports"))
-o:value("", translate("Use global config") .. "(" .. UDP_PROXY_DROP_PORTS .. ")")
-o:value("disable", translate("No patterns are used"))
-o:value("443", translate("QUIC"))
-o.validate = port_validate
-o:depends({ use_global_config = true })
-o:depends({ _acl_node_bool = "1" })
-
 ---- TCP Redir Ports
 local TCP_REDIR_PORTS = m:get("@global_forwarding[0]", "tcp_redir_ports") or ""
 o = s:taboption("Proxy", Value, "tcp_redir_ports", translate("TCP Redir Ports"), translatef("Only work with using the %s node.", "TCP"))
@@ -271,7 +252,9 @@ o:depends({ _acl_node_bool = "1" })
 
 ---- UDP Redir Ports
 local UDP_REDIR_PORTS = m:get("@global_forwarding[0]", "udp_redir_ports") or ""
-o = s:taboption("Proxy", Value, "udp_redir_ports", translate("UDP Redir Ports"), translatef("Only work with using the %s node.", "UDP"))
+o = s:taboption("Proxy", Value, "udp_redir_ports", translate("UDP Redir Ports"),
+	translatef("Only work with using the %s node.", "UDP") .. " " ..
+	(translate("The port settings support single ports and ranges.<br>Separate multiple ports with commas (,).<br>Example: 21,80,443,1000:2000."):gsub("<br>", " ")))
 o:value("", translate("Use global config") .. "(" .. UDP_REDIR_PORTS .. ")")
 o:value("1:65535", translate("All"))
 o:value("53", "53")
@@ -279,12 +262,13 @@ o.validate = port_validate
 o:depends({ use_global_config = true })
 o:depends({ _acl_node_bool = "1" })
 
-o = s:taboption("Proxy", DummyValue, "tips", "　")
-o.rawhtml = true
-o.cfgvalue = function(t, n)
-	return string.format('<font color="red">%s</font>',
-	translate("The port settings support single ports and ranges.<br>Separate multiple ports with commas (,).<br>Example: 21,80,443,1000:2000."))
-end
+---- Disable Proxy QUIC (UDP 443)
+local global_quic_drop = m:get("@global_forwarding[0]", "udp_proxy_drop_ports") or "443"
+local global_quic_on = (global_quic_drop ~= "disable" and global_quic_drop ~= "" and global_quic_drop ~= "0")
+o = s:taboption("Proxy", ListValue, "udp_proxy_drop_ports", translate("Disable Proxy QUIC (UDP 443)"))
+o:value("", translate("Use global config") .. " (" .. (global_quic_on and translate("Enable") or translate("Close")) .. ")")
+o:value("443", translate("Enable"))
+o:value("disable", translate("Close"))
 o:depends({ use_global_config = true })
 o:depends({ _acl_node_bool = "1" })
 

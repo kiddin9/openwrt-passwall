@@ -60,6 +60,13 @@ local show_menu_label = (translate("Show in main menu:"):gsub("[:：]$", ""))
 	</div>
 </div>
 
+<div class="cbi-section" style="margin-top: 12px;">
+	<h3><%=translate("Log")%></h3>
+	<div class="cbi-section-descr">
+		<font color="red"><%=translate("It is recommended to disable logging during regular use to reduce system overhead.")%></font>
+	</div>
+</div>
+
 <div id="upload-modal" class="up-modal" style="display:none;">
 	<div class="up-modal-content">
 		<h3><%:Restore Backup File%></h3>
@@ -200,7 +207,7 @@ local show_menu_label = (translate("Show in main menu:"):gsub("[:：]$", ""))
 	function do_reset(type) {
 		if (type !== "client" && type !== "server") return;
 		const name = type === "client" ? "<%:Client%>".toLowerCase() : "<%:Server%>".toLowerCase();
-		const redirect = type === "client" ? '<%=api.url("log")%>' : '<%=api.url("server")%>';
+		const redirect = type === "client" ? '<%=api.url("settings")%>' : '<%=api.url("server")%>';
 		const message = "<%=translatef("Do you want to restore the %s to default settings?", "%s")%>".replace("%s", name);
 		const confirm_message = "<%=translatef("Are you sure you want to restore the %s to default settings?", "%s")%>".replace("%s", name);
 
@@ -293,7 +300,7 @@ local show_menu_label = (translate("Show in main menu:"):gsub("[:：]$", ""))
 					if (type === "server") {
 						window.location.href = '<%=api.url("server")%>';
 					} else {
-						window.location.href = '<%=api.url("log")%>';
+						window.location.href = '<%=api.url("settings")%>';
 					}
 				}
 			}

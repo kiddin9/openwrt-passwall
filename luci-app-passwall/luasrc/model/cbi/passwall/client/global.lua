@@ -427,12 +427,12 @@ o = s:taboption("DNS", Flag, "dns_redirect", translate("DNS Redirect"), translat
 o.default = "1"
 o.rmempty = false
 
-local prefer_nft = m:get("@global_forwarding[0]", "prefer_nft") == "1"
-local set_title = api.i18n.translate(prefer_nft and "Clear NFTSET on Reboot" or "Clear IPSET on Reboot")
+local has_nft_backend = api.is_finded("fw4") and api.is_finded("nft")
+local set_title = api.i18n.translate(has_nft_backend and "Clear NFTSET on Reboot" or "Clear IPSET on Reboot")
 o = s:taboption("DNS", Flag, "flush_set_on_reboot", set_title, translate("Clear IPSET/NFTSET on service reboot. This may increase reboot time."))
 o.default = "0"
 
-set_title = api.i18n.translate(prefer_nft and "Clear NFTSET" or "Clear IPSET")
+set_title = api.i18n.translate(has_nft_backend and "Clear NFTSET" or "Clear IPSET")
 o = s:taboption("DNS", DummyValue, "clear_ipset", set_title, translate("Try this feature if the rule modification does not take effect."))
 o.rawhtml = true
 function o.cfgvalue(self, section)
@@ -527,19 +527,22 @@ s:tab("Socks", translate("Socks Config"))
 o = s:taboption("Socks", Flag, "socks_enabled", "Socks " .. translate("Main switch"))
 o.rmempty = false
 
-s:tab("log", translate("Log"))
-o = s:taboption("log", Flag, "log_node", translate("Enable Node Log"))
+s:tab("maintain", translate("Maintain"))
+o = s:taboption("maintain", DummyValue, "")
+o.template = m:template_path("/global/backup")
+
+o = s:taboption("maintain", Flag, "log_node", translate("Enable Node Log"))
 o.default = "0"
 o.rmempty = false
 
-o = s:taboption("log", ListValue, "loglevel", translate("Log Level"))
+o = s:taboption("maintain", ListValue, "loglevel", translate("Log Level"))
 o.default = "warn"
 o:value("debug", "Debug")
 o:value("info", "Info")
 o:value("warn", "Warning")
 o:value("error", "Error")
 
-o = s:taboption("log", DummyValue, "_node_log", translate("Log File"))
+o = s:taboption("maintain", DummyValue, "_node_log", translate("Log File"))
 o.rawhtml = true
 o.cfgvalue = function(t, n)
 	local log_file = api.TMP_PATH .. "/acl/default/global.log"
@@ -557,11 +560,11 @@ o.cfgvalue = function(t, n)
 end
 o:depends("log_node", "1")
 
-o = s:taboption("log", Flag, "log_chinadns_ng", translate("Enable") .. " ChinaDNS-NG " .. translate("Log"))
+o = s:taboption("maintain", Flag, "log_chinadns_ng", translate("Enable") .. " ChinaDNS-NG " .. translate("Log"))
 o.default = "0"
 o.rmempty = false
 
-o = s:taboption("log", DummyValue, "_chinadns_ng_log", translate("Log File"))
+o = s:taboption("maintain", DummyValue, "_chinadns_ng_log", translate("Log File"))
 o.rawhtml = true
 o.cfgvalue = function(t, n)
 	local log_file = api.TMP_PATH .. "/acl/default/chinadns_ng.log"
@@ -578,16 +581,6 @@ o.cfgvalue = function(t, n)
 	return s
 end
 o:depends("log_chinadns_ng", "1")
-
-o = s:taboption("log", DummyValue, "_log_tips", "　")
-o.rawhtml = true
-o.cfgvalue = function(t, n)
-	return string.format('<font color="red">%s</font>', translate("It is recommended to disable logging during regular use to reduce system overhead."))
-end
-
-s:tab("maintain", translate("Maintain"))
-o = s:taboption("maintain", DummyValue, "")
-o.template = m:template_path("/global/backup")
 
 m:appendTemplate("/include/node_change", { verify_option = s.fields["node"], shunt_list = api.jsonc.stringify(shunt_list) })
 

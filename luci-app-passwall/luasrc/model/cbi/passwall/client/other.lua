@@ -68,25 +68,10 @@ o.validate = port_validate
 
 ---- UDP No Redir Ports
 o = s:option(Value, "udp_no_redir_ports", translate("UDP No Redir Ports"),
-			"<font color='red'>" .. translate(
-				"Fill in the ports you don't want to be forwarded by the agent, with the highest priority.") ..
-				"</font>")
+	translate("Fill in the ports you don't want to be forwarded by the agent, with the highest priority."))
 o.default = "disable"
 o:value("disable", translate("No patterns are used"))
 o:value("1:65535", translate("All"))
-o.validate = port_validate
-
----- TCP Proxy Drop Ports
-o = s:option(Value, "tcp_proxy_drop_ports", translate("TCP Proxy Drop Ports"))
-o.default = "disable"
-o:value("disable", translate("No patterns are used"))
-o.validate = port_validate
-
----- UDP Proxy Drop Ports
-o = s:option(Value, "udp_proxy_drop_ports", translate("UDP Proxy Drop Ports"))
-o.default = "443"
-o:value("disable", translate("No patterns are used"))
-o:value("443", translate("QUIC"))
 o.validate = port_validate
 
 ---- TCP Redir Ports
@@ -98,60 +83,55 @@ o.default = o.keylist[2]
 o.validate = port_validate
 
 ---- UDP Redir Ports
-o = s:option(Value, "udp_redir_ports", translate("UDP Redir Ports"))
+o = s:option(Value, "udp_redir_ports", translate("UDP Redir Ports"),
+	(translate("The port settings support single ports and ranges.<br>Separate multiple ports with commas (,).<br>Example: 21,80,443,1000:2000."):gsub("<br>", " ")))
 o.default = "1:65535"
 o:value("1:65535", translate("All"))
 o:value("53", "DNS")
 o.validate = port_validate
 
-o = s:option(DummyValue, "tips", "　")
-o.rawhtml = true
-o.cfgvalue = function(t, n)
-	return string.format('<font color="red">%s</font>',
-	translate("The port settings support single ports and ranges.<br>Separate multiple ports with commas (,).<br>Example: 21,80,443,1000:2000."))
+---- Disable Proxy QUIC (UDP 443)
+o = s:option(Flag, "udp_proxy_drop_ports", translate("Disable Proxy QUIC (UDP 443)"),
+	translate("Block UDP 443 on proxied destinations so browsers fall back to TCP/TLS, avoiding ISP UDP QoS throttling and improving domain shunt accuracy."))
+o.enabled = "443"
+o.disabled = "disable"
+o.default = "443"
+o.rmempty = false
+o.cfgvalue = function(self, section)
+	local val = self.map:get(section, self.option)
+	if val == nil then return self.default end
+	return (val ~= "disable" and val ~= "" and val ~= "0") and "443" or "disable"
 end
-
----- Use nftables
-o = s:option(ListValue, "prefer_nft", translate("Prefer firewall tools"))
-o.default = "1"
-o:value("0", "Iptables")
-o:value("1", "Nftables")
 
 local has_tproxy, has_ipv6_tproxy = api.get_transparent_proxy_support()
-if has_tproxy then
-	o = s:option(ListValue, "tcp_proxy_way", translate("TCP Proxy Way"))
-	o.default = "redirect"
-	o:value("redirect", "REDIRECT")
-	o:value("tproxy", "TPROXY")
-	o:depends("ipv6_tproxy", false)
-	o.remove = function(self, section)
-		-- 禁止在隐藏时删除
-	end
-
-	o = s:option(ListValue, "_tcp_proxy_way", translate("TCP Proxy Way"))
-	o.default = "tproxy"
-	o:value("tproxy", "TPROXY")
-	o:depends("ipv6_tproxy", true)
-	o.write = function(self, section, value)
-		self.map:set(section, "tcp_proxy_way", value)
-	end
-
-	if has_ipv6_tproxy then
-		o = s:option(Flag, "ipv6_tproxy", translate("IPv6 TProxy"),
-					"<font color='red'>" .. translate(
-						"Experimental feature. Make sure that your node supports IPv6.") ..
-						"</font>")
-		o.default = 0
-		o.rmempty = false
-	end
+if has_tproxy and has_ipv6_tproxy then
+	o = s:option(Flag, "ipv6_tproxy", translate("IPv6 TProxy"),
+		translate("Experimental feature. Make sure that your node supports IPv6."))
+	o.default = 0
+	o.rmempty = false
 end
 
-o = s:option(Flag, "accept_icmp", translate("Hijacking ICMP (PING)"))
-o.default = 0
+if has_singbox then
+	local singbox_version = (api.get_app_version("sing-box") or ""):match("[^v]+") or ""
+	local sb_ge_1_14 = api.compare_versions(singbox_version, ">=", "1.14.0")
 
-o = s:option(Flag, "accept_icmpv6", translate("Hijacking ICMPv6 (IPv6 PING)"))
-o:depends("ipv6_tproxy", true)
-o.default = 0
+	s = m:section(NamedSection, "@global_singbox[0]", "global_singbox", "Sing-Box " .. translate("Settings"))
+
+	o = s:option(Flag, "record_fragment", "TLS Record " .. translate("Fragment"),
+		translate("Split handshake data into multiple TLS records for better censorship evasion. Low overhead. Recommended to enable first."))
+	o.default = 0
+
+	o = s:option(Flag, "fragment", "TLS TCP " .. translate("Fragment"),
+		translate("Split handshake into multiple TCP segments. Enhances obfuscation. May increase delay. Use only if needed."))
+	o.default = 0
+
+	if sb_ge_1_14 then
+		o = s:option(Value, "tls_spoof", translate("TLS SNI Spoof"),
+			translate("Inject a forged ClientHello carrying a whitelisted SNI domain before the real TLS handshake (e.g. www.bing.com). Automatically uses the optimal wrong-sequence method and skips REALITY, QUIC, IP-only, or chained proxy nodes. Leave empty to disable."))
+		o.datatype = "hostname"
+		o.placeholder = "www.bing.com"
+	end
+end
 
 if has_xray then
 	s_xray = m:section(NamedSection, "@global_xray[0]", "global_xray", "Xray " .. translate("Settings"))
@@ -184,6 +164,17 @@ if has_xray then
 	o = s_xray:option(Flag, "noise", translate("Noise"), translate("UDP noise, Under some circumstances it can bypass some UDP based protocol restrictions."))
 	o.default = 0
 
+	o = s_xray:option(Value, "noise_packet", translate("Random Noise Length"),
+		translate("Random padding byte length or range (e.g. 10-30). Applies to mKCP and XHTTP (HTTP/3) UDP connections."))
+	o.datatype = "or(uinteger,portrange)"
+	o.default = "10-30"
+	o:depends("noise", true)
+
+	o = s_xray:option(Value, "noise_delay", translate("Delay (ms)"))
+	o.datatype = "or(uinteger,portrange)"
+	o.default = "10-20"
+	o:depends("noise", true)
+
 	o = s_xray:option(Flag, "sniffing_override_dest", translate("Override the connection destination address"))
 	o.default = 0
 	o.description = translate("Override the connection destination address with the sniffed domain.<br />Otherwise use sniffed domain for routing only.<br />If using shunt nodes, configure the domain shunt rules correctly.")
@@ -198,69 +189,6 @@ if has_xray then
 
 	o = s_xray:option(Value, "buffer_size", translate("Buffer Size"), translate("Buffer size for every connection (kB)"))
 	o.datatype = "uinteger"
-
-	s_xray_noise = m:section(TypedSection, "xray_noise_packets", translate("Xray Noise Packets"),"<font color='red'>" .. translate("To send noise packets, select \"Noise\" in Xray Settings.") .. "</font>")
-	s_xray_noise.template = "cbi/tblsection"
-	s_xray_noise.sortable = true
-	s_xray_noise.anonymous = true
-	s_xray_noise.addremove = true
-
-	s_xray_noise.create = function(e, t)
-		local uid = "xray_noise_" .. api.gen_random_char(5)
-		TypedSection.create(e, uid)
-	end
-
-	s_xray_noise.remove = function(self, section)
-		local o = m:get(section) or {}
-		if o[".type"] == self.sectiontype then
-			for k, v in pairs(self.children) do
-				v.rmempty = true
-				v.validate = nil
-			end
-			TypedSection.remove(self, section)
-		end
-	end
-
-	o = s_xray_noise:option(Flag, "enabled", translate("Enable"))
-	o.default = 1
-	o.rmempty = false
-
-	o = s_xray_noise:option(ListValue, "type", translate("Type"))
-	o:value("rand", "rand")
-	o:value("array", "array")
-	o:value("str", "str")
-	o:value("hex", "hex")
-	o:value("base64", "base64")
-
-	o = s_xray_noise:option(Value, "packet", translate("Packet | Rand Length"))
-	o.datatype = "minlength(1)"
-	o.rmempty = false
-
-	o = s_xray_noise:option(Value, "delay", translate("Delay (ms)"))
-	o.datatype = "or(uinteger,portrange)"
-	o.rmempty = false
-end
-
-if has_singbox then
-	local singbox_version = (api.get_app_version("sing-box") or ""):match("[^v]+") or ""
-	local sb_ge_1_14 = api.compare_versions(singbox_version, ">=", "1.14.0")
-
-	s = m:section(NamedSection, "@global_singbox[0]", "global_singbox", "Sing-Box " .. translate("Settings"))
-
-	o = s:option(Flag, "record_fragment", "TLS Record " .. translate("Fragment"),
-		translate("Split handshake data into multiple TLS records for better censorship evasion. Low overhead. Recommended to enable first."))
-	o.default = 0
-
-	o = s:option(Flag, "fragment", "TLS TCP " .. translate("Fragment"),
-		translate("Split handshake into multiple TCP segments. Enhances obfuscation. May increase delay. Use only if needed."))
-	o.default = 0
-
-	if sb_ge_1_14 then
-		o = s:option(Value, "tls_spoof", translate("TLS SNI Spoof"),
-			translate("Inject a forged ClientHello carrying a whitelisted SNI domain before the real TLS handshake (e.g. www.bing.com). Automatically uses the optimal wrong-sequence method and skips REALITY, QUIC, IP-only, or chained proxy nodes. Leave empty to disable."))
-		o.datatype = "hostname"
-		o.placeholder = "www.bing.com"
-	end
 end
 
 return api.return_map(m)

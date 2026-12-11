@@ -19,27 +19,16 @@ SINGBOX_BIN=$(first_type $(config_n_get @global_app[0] sing_box_file) sing-box)
 XRAY_BIN=$(first_type $(config_n_get @global_app[0] xray_file) xray)
 
 check_run_environment() {
-	local prefer_nft=$(config_n_get @global_forwarding[0] prefer_nft 1)
 	local dnsmasq_info=$(dnsmasq -v 2>/dev/null)
 	local dnsmasq_ver=$(echo "$dnsmasq_info" | sed -n '1s/.*version \([0-9.]*\).*/\1/p')
 	local has_ipt=0; { command -v iptables-legacy || command -v iptables; } >/dev/null && has_ipt=1
 	local has_ipset=$(command -v ipset >/dev/null && echo 1 || echo 0)
 	local has_fw4=$(command -v fw4 >/dev/null && echo 1 || echo 0)
 	local has_nft=$(command -v nft >/dev/null && echo 1 || echo 0)
-	if [ "$prefer_nft" = "1" ]; then
-		if [ "$has_fw4" -eq 1 ] && [ "$has_nft" -eq 1 ]; then
-			USE_TABLES="nftables"
-		elif [ "$has_ipset" -eq 1 ] && [ "$has_ipt" -eq 1 ]; then
-			echolog "警告：nftables (fw4) 应用环境不完整，切换至 iptables。(has_fw4:$has_fw4/has_nft:$has_nft)"
-			USE_TABLES="iptables"
-		fi
-	else
-		if [ "$has_ipset" -eq 1 ] && [ "$has_ipt" -eq 1 ]; then
-			USE_TABLES="iptables"
-		elif [ "$has_fw4" -eq 1 ] && [ "$has_nft" -eq 1 ]; then
-			echolog "警告：iptables (fw3) 应用环境不完整，切换至 nftables。(has_ipt:$has_ipt/has_ipset:$has_ipset)"
-			USE_TABLES="nftables"
-		fi
+	if [ "$has_fw4" -eq 1 ] && [ "$has_nft" -eq 1 ]; then
+		USE_TABLES="nftables"
+	elif [ "$has_ipset" -eq 1 ] && [ "$has_ipt" -eq 1 ]; then
+		USE_TABLES="iptables"
 	fi
 
 	if [ -n "$USE_TABLES" ]; then
@@ -2023,13 +2012,17 @@ get_config() {
 	set_cache_var ENABLED_DEFAULT_ACL $ENABLED_DEFAULT_ACL
 	set_cache_var ENABLED_ACLS $ENABLED_ACLS
 
-	TCP_PROXY_WAY=$(config_n_get @global_forwarding[0] tcp_proxy_way redirect)
 	PROXY_IPV6=$(config_n_get @global_forwarding[0] ipv6_tproxy 0)
+	if [ "$PROXY_IPV6" = "1" ]; then
+		TCP_PROXY_WAY="tproxy"
+	else
+		TCP_PROXY_WAY="redirect"
+	fi
 	TCP_REDIR_PORTS=$(config_n_get @global_forwarding[0] tcp_redir_ports '80,443')
 	UDP_REDIR_PORTS=$(config_n_get @global_forwarding[0] udp_redir_ports '1:65535')
 	TCP_NO_REDIR_PORTS=$(config_n_get @global_forwarding[0] tcp_no_redir_ports 'disable')
 	UDP_NO_REDIR_PORTS=$(config_n_get @global_forwarding[0] udp_no_redir_ports 'disable')
-	TCP_PROXY_DROP_PORTS=$(config_n_get @global_forwarding[0] tcp_proxy_drop_ports 'disable')
+	TCP_PROXY_DROP_PORTS="disable"
 	UDP_PROXY_DROP_PORTS=$(config_n_get @global_forwarding[0] udp_proxy_drop_ports '443')
 	GLOBAL_CORE_DROP_PORTS=0
 	USE_DIRECT_LIST=$(config_n_get @global[0] use_direct_list 1)

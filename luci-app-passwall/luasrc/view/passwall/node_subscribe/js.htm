@@ -64,8 +64,15 @@ local api = map.api
 			if (!data.success) {
 				if (btnEl) { btnEl.disabled = false; btnEl.value = origVal; }
 				alert(data.msg || "<%:Error%>");
+			} else if (window.pwOpenSubscribeModal) {
+				window.pwOpenSubscribeModal({
+					onClose: function(done) {
+						if (btnEl) { btnEl.disabled = false; btnEl.value = origVal; }
+						if (done) location.reload();
+					}
+				});
 			} else {
-				window.location.href = '<%= api.url("log") %>';
+				window.location.href = '<%= api.url("settings") %>';
 			}
 		})
 		.catch(() => {
@@ -127,8 +134,15 @@ local api = map.api
 			if (!data.success) {
 				if (btnEl) { btnEl.disabled = false; btnEl.value = origVal; }
 				alert(data.msg || "<%:Error%>");
+			} else if (window.pwOpenSubscribeModal) {
+				window.pwOpenSubscribeModal({
+					onClose: function(done) {
+						if (btnEl) { btnEl.disabled = false; btnEl.value = origVal; }
+						if (done) location.reload();
+					}
+				});
 			} else {
-				window.location.href = '<%= api.url("log") %>';
+				window.location.href = '<%= api.url("settings") %>';
 			}
 		})
 		.catch(() => {

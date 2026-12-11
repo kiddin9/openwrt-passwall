@@ -662,12 +662,6 @@ msgstr "填写你不希望被代理转发的端口，优先级最高。"
 msgid "The port settings support single ports and ranges.<br>Separate multiple ports with commas (,).<br>Example: 21,80,443,1000:2000."
 msgstr "以上端口设置支持单端口和端口范围。<br>多个端口用英文逗号(,)隔开。<br>例：21,80,443,1000:2000。"
 
-msgid "TCP Proxy Drop Ports"
-msgstr "TCP 转发屏蔽端口"
-
-msgid "UDP Proxy Drop Ports"
-msgstr "UDP 转发屏蔽端口"
-
 msgid "TCP Redir Ports"
 msgstr "TCP 转发端口"
 
@@ -694,15 +688,6 @@ msgstr "默认"
 
 msgid "Close"
 msgstr "关闭"
-
-msgid "Hijacking ICMP (PING)"
-msgstr "劫持ICMP (PING)"
-
-msgid "Hijacking ICMPv6 (IPv6 PING)"
-msgstr "劫持ICMPv6 (IPv6 PING)"
-
-msgid "TCP Proxy Way"
-msgstr "TCP 代理方式"
 
 msgid "Auto Switch"
 msgstr "自动切换"
@@ -1226,9 +1211,6 @@ msgstr "配合伪装类型 DNS 使用，可随便填一个域名。"
 msgid "This username already exists."
 msgstr "该用户名已存在。"
 
-msgid "Prefer firewall tools"
-msgstr "首选防火墙工具"
-
 msgid "IPv6 TProxy"
 msgstr "IPv6 透明代理(TProxy)"
 
@@ -1564,15 +1546,6 @@ msgstr "噪声"
 
 msgid "UDP noise, Under some circumstances it can bypass some UDP based protocol restrictions."
 msgstr "UDP 噪声，在某些情况下可以绕过一些针对 UDP 协议的限制。"
-
-msgid "To send noise packets, select \"Noise\" in Xray Settings."
-msgstr "在 Xray 设置中勾选 “噪声” 以发送噪声包。"
-
-msgid "Xray Noise Packets"
-msgstr "Xray 噪声数据包"
-
-msgid "Packet | Rand Length"
-msgstr "数据包 | Rand 长度"
 
 msgid "Delay (ms)"
 msgstr "延迟（ms）"
@@ -2546,3 +2519,39 @@ msgstr "源设备 / 源地址"
 
 msgid "Optional LAN source MAC addresses (Sing-Box 1.14+) or source IP/CIDR for single-instance per-device routing without extra ACL processes. Leave empty to match all devices."
 msgstr "可选指定局域网设备源 MAC 地址（需 Sing-Box 1.14+）或源 IP/CIDR，在单实例内按设备精细分流而无需多开 ACL 进程；留空则匹配所有设备。"
+
+msgid "Subscription Log"
+msgstr "订阅日志"
+
+msgid "Go to Basic Settings"
+msgstr "前往基本设置"
+
+msgid "Fetching and parsing subscription nodes, please wait..."
+msgstr "正在拉取并解析订阅节点，请稍候..."
+
+msgid "Subscription completed, redirecting to Basic Settings in %s seconds..."
+msgstr "订阅已完成，将在倒数 %s 秒后跳转到基本设置..."
+
+msgid "Subscription finished with warnings, redirecting to Basic Settings in %s seconds..."
+msgstr "订阅已结束（部分失败），将在倒数 %s 秒后跳转到基本设置..."
+
+msgid "Subscription failed, auto-redirect paused. Please check the log below."
+msgstr "订阅失败，已暂停自动跳转，请检查下方日志或订阅地址。"
+
+msgid "Auto-redirect paused."
+msgstr "已暂停自动跳转。"
+
+msgid "Pause"
+msgstr "暂停跳转"
+
+msgid "Disable Proxy QUIC (UDP 443)"
+msgstr "屏蔽代理 QUIC (UDP 443)"
+
+msgid "Block UDP 443 on proxied destinations so browsers fall back to TCP/TLS, avoiding ISP UDP QoS throttling and improving domain shunt accuracy."
+msgstr "阻断代理流量的 UDP 443 端口以迫使浏览器回退至 TCP/TLS，避免运营商对海外 UDP 限速并提升域名分流精度。"
+
+msgid "Random Noise Length"
+msgstr "随机噪声长度"
+
+msgid "Random padding byte length or range (e.g. 10-30). Applies to mKCP and XHTTP (HTTP/3) UDP connections."
+msgstr "随机填充字节长度或范围（如 10-30），对 mKCP 与 XHTTP (HTTP/3) 等 UDP 传输生效。"
