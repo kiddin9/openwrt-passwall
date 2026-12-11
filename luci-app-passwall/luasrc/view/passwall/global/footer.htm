@@ -7,11 +7,18 @@ local sid = "@global[0]"
 <style>
 #cbi-<%=appname%>-acl_rule:not(.pw-acl-mounted),
 #cbi-<%=appname%>-socks:not(.pw-socks-mounted),
-[id="cbi-<%=appname%>-@global_delay[0]"]:not(.pw-adv-mounted),
-[id="cbi-<%=appname%>-@global_forwarding[0]"]:not(.pw-adv-mounted),
-[id="cbi-<%=appname%>-@global_singbox[0]"]:not(.pw-adv-mounted),
-[id="cbi-<%=appname%>-@global_xray[0]"]:not(.pw-adv-mounted),
-[id="cbi-<%=appname%>-@global_other[0]"]:not(.pw-adv-mounted) {
+.cbi-section:has(> #cbi-<%=appname%>-acl_rule):not(.pw-acl-mounted),
+.cbi-section:has(> #cbi-<%=appname%>-socks):not(.pw-socks-mounted),
+.cbi-section[id="cbi-<%=appname%>-@global_delay[0]"]:not(.pw-adv-mounted),
+.cbi-section[id="cbi-<%=appname%>-@global_forwarding[0]"]:not(.pw-adv-mounted),
+.cbi-section[id="cbi-<%=appname%>-@global_singbox[0]"]:not(.pw-adv-mounted),
+.cbi-section[id="cbi-<%=appname%>-@global_xray[0]"]:not(.pw-adv-mounted),
+.cbi-section[id="cbi-<%=appname%>-@global_other[0]"]:not(.pw-adv-mounted),
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_delay[0]"]):not(.pw-adv-mounted),
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_forwarding[0]"]):not(.pw-adv-mounted),
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_singbox[0]"]):not(.pw-adv-mounted),
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_xray[0]"]):not(.pw-adv-mounted),
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_other[0]"]):not(.pw-adv-mounted) {
 	display: none !important;
 }
 
@@ -97,52 +104,75 @@ local sid = "@global[0]"
 			|| document.querySelector('.cbi-tabcontainer[data-tab="' + tabName + '"]');
 	}
 
+	function resolveSectionOuter(secName) {
+		const inner = document.getElementById("cbi-<%=appname%>-" + secName);
+		if (!inner) return null;
+		const cand = (inner.closest && inner.closest(".cbi-section")) || inner;
+		// Never climb up to the tabbed parent s_global .cbi-section (which contains .cbi-tabcontainer)
+		const outer = (cand !== inner && cand.querySelector && cand.querySelector(".cbi-tabcontainer")) ? inner : cand;
+		return { inner: inner, outer: outer };
+	}
+
 	function mountCategorizedSections() {
-		// 1. Port Forwarding -> forwarding tab
+		// 1. Port Forwarding -> unwrap inner .cbi-section-node into forwarding tab and remove empty outer shell once
 		const fwdContainer = findTabContainer("forwarding");
-		const fwdEl = document.getElementById("cbi-<%=appname%>-@global_forwarding[0]");
-		if (fwdEl) {
-			if (fwdContainer && fwdEl.parentElement !== fwdContainer) {
-				fwdContainer.appendChild(fwdEl);
+		const fwdRef = resolveSectionOuter("@global_forwarding[0]");
+		if (fwdRef) {
+			if (fwdContainer && fwdRef.inner.getAttribute("data-pw-mounted") !== "1") {
+				const origOuter = (fwdRef.outer !== fwdRef.inner && !fwdRef.outer.contains(fwdContainer)) ? fwdRef.outer : null;
+				if (fwdRef.inner.parentElement !== fwdContainer) {
+					fwdContainer.appendChild(fwdRef.inner);
+				}
+				if (origOuter && origOuter.parentElement && !origOuter.querySelector(".cbi-section-node, .cbi-tabcontainer, .cbi-value")) {
+					origOuter.parentElement.removeChild(origOuter);
+				}
+				fwdRef.inner.setAttribute("data-pw-mounted", "1");
 			}
-			fwdEl.classList.add("pw-adv-mounted");
+			fwdRef.inner.classList.add("pw-adv-mounted");
+			if (fwdRef.outer !== fwdRef.inner && !fwdRef.outer.querySelector(".cbi-tabcontainer")) {
+				fwdRef.outer.classList.add("pw-adv-mounted");
+			}
 		}
 
-		// 2. Sing-Box & Xray -> core tab
+		// 2. Sing-Box & Xray -> move full outer .cbi-section cards (preserving <h3> headers) into core tab
 		const coreContainer = findTabContainer("core");
 		["@global_singbox[0]", "@global_xray[0]"].forEach(function(sName) {
-			const el = document.getElementById("cbi-<%=appname%>-" + sName);
-			if (!el) return;
-			if (coreContainer && el.parentElement !== coreContainer) {
-				coreContainer.appendChild(el);
+			const ref = resolveSectionOuter(sName);
+			if (!ref) return;
+			if (coreContainer && ref.outer.parentElement !== coreContainer && !ref.outer.contains(coreContainer)) {
+				coreContainer.appendChild(ref.outer);
 			}
-			el.classList.add("pw-adv-mounted");
+			ref.inner.classList.add("pw-adv-mounted");
+			ref.outer.classList.add("pw-adv-mounted");
 		});
 
-		// 3. Timer/Daemon & Server-Side Entry -> top of maintain tab (above backup section)
+		// 3. Timer/Daemon & Server-Side Entry -> move full outer .cbi-section cards to top of maintain tab
 		const maintainContainer = findTabContainer("maintain");
 		const backupSec = document.getElementById("pw_maintain_backup_sec");
 		["@global_delay[0]", "@global_other[0]"].forEach(function(sName) {
-			const el = document.getElementById("cbi-<%=appname%>-" + sName);
-			if (!el) return;
-			if (maintainContainer && el.parentElement !== maintainContainer) {
+			const ref = resolveSectionOuter(sName);
+			if (!ref) return;
+			if (maintainContainer && ref.outer.parentElement !== maintainContainer && !ref.outer.contains(maintainContainer)) {
 				if (backupSec && backupSec.parentElement === maintainContainer) {
-					maintainContainer.insertBefore(el, backupSec);
+					maintainContainer.insertBefore(ref.outer, backupSec);
 				} else {
-					maintainContainer.insertBefore(el, maintainContainer.firstChild);
+					maintainContainer.insertBefore(ref.outer, maintainContainer.firstChild);
 				}
 			}
-			el.classList.add("pw-adv-mounted");
+			ref.inner.classList.add("pw-adv-mounted");
+			ref.outer.classList.add("pw-adv-mounted");
 		});
 	}
 
 	function mountAclTab() {
-		const aclSec = document.getElementById("cbi-<%=appname%>-acl_rule");
-		if (!aclSec) return;
+		const ref = resolveSectionOuter("acl_rule");
+		if (!ref) return;
+		const aclSec = ref.outer;
 		const container = findTabContainer("acl");
-		if (container && aclSec.parentElement !== container) {
+		if (container && aclSec.parentElement !== container && !aclSec.contains(container)) {
 			container.appendChild(aclSec);
 		}
+		ref.inner.classList.add("pw-acl-mounted");
 		aclSec.classList.add("pw-acl-mounted");
 		if (!aclSec._pwTabEventsBound) {
 			aclSec._pwTabEventsBound = true;
@@ -156,12 +186,14 @@ local sid = "@global[0]"
 	}
 
 	function mountSocksTab() {
-		const socks = document.getElementById("cbi-<%=appname%>-socks");
-		if (!socks) return;
+		const ref = resolveSectionOuter("socks");
+		if (!ref) return;
+		const socks = ref.outer;
 		const container = findTabContainer("Socks");
-		if (container && socks.parentElement !== container) {
+		if (container && socks.parentElement !== container && !socks.contains(container)) {
 			container.appendChild(socks);
 		}
+		ref.inner.classList.add("pw-socks-mounted");
 		socks.classList.add("pw-socks-mounted");
 		if (!socks._pwTabEventsBound) {
 			socks._pwTabEventsBound = true;

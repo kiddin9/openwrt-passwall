@@ -14,7 +14,8 @@ local is_dedicated_page = self.is_dedicated_page and true or false
 	visibility: hidden !important;
 }
 <% if tab_name then -%>
-#cbi-<%=config%>-<%=section_type%>:not(.pw-shunt-mounted) {
+#cbi-<%=config%>-<%=section_type%>:not(.pw-shunt-mounted),
+.cbi-section:has(> #cbi-<%=config%>-<%=section_type%>):not(.pw-shunt-mounted) {
 	display: none !important;
 }
 <%- end %>
@@ -75,12 +76,15 @@ local is_dedicated_page = self.is_dedicated_page and true or false
 			const shunt_taboption = document.getElementById("container.<%=config%>.<%=section_id%>.<%=tab_name%>")
 				|| document.querySelector('[id^="container.<%=config%>."][id$=".<%=tab_name%>"]')
 				|| document.querySelector('.cbi-tabcontainer[data-tab="<%=tab_name%>"]');
-			const shunt_option_list = document.getElementById("cbi-<%=config%>-<%=section_type%>");
-			if (shunt_option_list) {
-				if (shunt_taboption && shunt_option_list.parentElement !== shunt_taboption) {
-					shunt_taboption.appendChild(shunt_option_list);
+			const shunt_inner = document.getElementById("cbi-<%=config%>-<%=section_type%>");
+			if (shunt_inner) {
+				const cand = (shunt_inner.closest && shunt_inner.closest(".cbi-section")) || shunt_inner;
+				const shunt_card = (cand !== shunt_inner && cand.querySelector && cand.querySelector(".cbi-tabcontainer")) ? shunt_inner : cand;
+				if (shunt_taboption && shunt_card.parentElement !== shunt_taboption && !shunt_card.contains(shunt_taboption)) {
+					shunt_taboption.appendChild(shunt_card);
 				}
-				shunt_option_list.classList.add("pw-shunt-mounted");
+				shunt_inner.classList.add("pw-shunt-mounted");
+				shunt_card.classList.add("pw-shunt-mounted");
 			}
 			<%- end %>
 		},

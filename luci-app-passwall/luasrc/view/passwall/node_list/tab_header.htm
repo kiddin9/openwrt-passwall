@@ -45,22 +45,32 @@ local sub_count = tonumber(self.sub_count) or 0
 <% if init_tab == "subscribe" then -%>
 #pw_nodelist_toolbar,
 #node_list,
-[id="cbi-<%=appname%>-@global_other[0]"],
-[id="cbi-<%=appname%>-@global_subscribe[0]"] {
+.pw-nm-prefs-card,
+.cbi-section[id="cbi-<%=appname%>-@global_other[0]"],
+.cbi-section[id="cbi-<%=appname%>-@global_subscribe[0]"],
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_other[0]"]),
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_subscribe[0]"]) {
 	display: none !important;
 }
 <%- elseif init_tab == "prefs" then -%>
 #pw_nodelist_toolbar,
 #node_list,
+.pw-nm-sub-card,
 #cbi-<%=appname%>-subscribe_list,
+.cbi-section:has(> #cbi-<%=appname%>-subscribe_list),
 #pw_sub_batch_bar {
 	display: none !important;
 }
 <%- else -%>
+.pw-nm-sub-card,
 #cbi-<%=appname%>-subscribe_list,
+.cbi-section:has(> #cbi-<%=appname%>-subscribe_list),
 #pw_sub_batch_bar,
-[id="cbi-<%=appname%>-@global_other[0]"],
-[id="cbi-<%=appname%>-@global_subscribe[0]"] {
+.pw-nm-prefs-card,
+.cbi-section[id="cbi-<%=appname%>-@global_other[0]"],
+.cbi-section[id="cbi-<%=appname%>-@global_subscribe[0]"],
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_other[0]"]),
+.cbi-section:has(> [id="cbi-<%=appname%>-@global_subscribe[0]"]) {
 	display: none !important;
 }
 <%- end %>
@@ -89,9 +99,22 @@ local sub_count = tonumber(self.sub_count) or 0
 	//<![CDATA[
 	window.pwNodeMgrActiveTab = "<%=init_tab%>";
 
+	window.pwTagNodeMgrSections = function() {
+		function tagCard(innerId, cls) {
+			var el = document.getElementById(innerId);
+			if (!el) return;
+			var card = (el.closest && el.closest(".cbi-section")) || el;
+			card.classList.add(cls);
+		}
+		tagCard("cbi-<%=appname%>-@global_other[0]", "pw-nm-prefs-card");
+		tagCard("cbi-<%=appname%>-@global_subscribe[0]", "pw-nm-prefs-card");
+		tagCard("cbi-<%=appname%>-subscribe_list", "pw-nm-sub-card");
+	};
+
 	window.pwSwitchNodeMgrTab = function(mode, targetGroup, skipUrlSync) {
 		if (mode !== "subscribe" && mode !== "prefs") mode = "list";
 		window.pwNodeMgrActiveTab = mode;
+		window.pwTagNodeMgrSections();
 
 		var hid = document.getElementById("pw_nm_active_tab");
 		if (hid) hid.value = mode;
@@ -104,11 +127,30 @@ local sub_count = tonumber(self.sub_count) or 0
 		var st = document.getElementById("pw_nm_view_style");
 		if (st) {
 			if (mode === "subscribe") {
-				st.textContent = '#pw_nodelist_toolbar, #node_list, [id="cbi-<%=appname%>-@global_other[0]"], [id="cbi-<%=appname%>-@global_subscribe[0]"] { display: none !important; }';
+				st.textContent = [
+					'#pw_nodelist_toolbar, #node_list, .pw-nm-prefs-card,',
+					'.cbi-section[id="cbi-<%=appname%>-@global_other[0]"],',
+					'.cbi-section[id="cbi-<%=appname%>-@global_subscribe[0]"],',
+					'.cbi-section:has(> [id="cbi-<%=appname%>-@global_other[0]"]),',
+					'.cbi-section:has(> [id="cbi-<%=appname%>-@global_subscribe[0]"]) { display: none !important; }'
+				].join(" ");
 			} else if (mode === "prefs") {
-				st.textContent = '#pw_nodelist_toolbar, #node_list, #cbi-<%=appname%>-subscribe_list, #pw_sub_batch_bar { display: none !important; }';
+				st.textContent = [
+					'#pw_nodelist_toolbar, #node_list, .pw-nm-sub-card,',
+					'#cbi-<%=appname%>-subscribe_list,',
+					'.cbi-section:has(> #cbi-<%=appname%>-subscribe_list),',
+					'#pw_sub_batch_bar { display: none !important; }'
+				].join(" ");
 			} else {
-				st.textContent = '#cbi-<%=appname%>-subscribe_list, #pw_sub_batch_bar, [id="cbi-<%=appname%>-@global_other[0]"], [id="cbi-<%=appname%>-@global_subscribe[0]"] { display: none !important; }';
+				st.textContent = [
+					'.pw-nm-sub-card, #cbi-<%=appname%>-subscribe_list,',
+					'.cbi-section:has(> #cbi-<%=appname%>-subscribe_list),',
+					'#pw_sub_batch_bar, .pw-nm-prefs-card,',
+					'.cbi-section[id="cbi-<%=appname%>-@global_other[0]"],',
+					'.cbi-section[id="cbi-<%=appname%>-@global_subscribe[0]"],',
+					'.cbi-section:has(> [id="cbi-<%=appname%>-@global_other[0]"]),',
+					'.cbi-section:has(> [id="cbi-<%=appname%>-@global_subscribe[0]"]) { display: none !important; }'
+				].join(" ");
 			}
 		}
 
@@ -140,6 +182,7 @@ local sub_count = tonumber(self.sub_count) or 0
 	};
 
 	document.addEventListener("DOMContentLoaded", function() {
+		window.pwTagNodeMgrSections();
 		var target = "";
 		try {
 			var sp = new URLSearchParams(window.location.search);

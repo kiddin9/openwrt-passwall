@@ -1858,7 +1858,7 @@ table td, .table .td {
 		// Themes space sections differently, so add padding on the side with the smaller gap.
 		const toolbar = document.getElementById("pw_nodelist_toolbar") || document.querySelector(".pw-toolbar");
 		const nodes = document.getElementById("node_list");
-		const section = document.querySelector('[id="cbi-<%=appname%>-@global_other[0]"]') || (toolbar && toolbar.parentElement.querySelector(".cbi-section"));
+		const section = document.getElementById("pw_nodemgr_tabs") || document.getElementById("_passwall_status_fieldset") || (toolbar && toolbar.parentElement.querySelector(".cbi-section"));
 		function updateToolbarSpacing() {
 			if (!toolbar || !nodes || !section || toolbar.offsetParent === null || section.offsetParent === null) return;
 			const bounds = toolbar.getBoundingClientRect();

@@ -2085,9 +2085,6 @@ msgstr "执行中..."
 msgid "Switch current active node immediately to:"
 msgstr "确定立即将当前生效节点热切换至："
 
-msgid "All Available Nodes"
-msgstr "自动全部节点"
-
 msgid "Manual List"
 msgstr "手动列表"
 

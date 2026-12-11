@@ -337,4 +337,6 @@ if multi_core then
 	end
 end
 
+m:appendTemplate("/node_list/tab_footer")
+
 return api.return_map(m)
