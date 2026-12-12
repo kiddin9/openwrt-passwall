@@ -179,13 +179,15 @@ o.template = m:template_path("/cbi/nodes_listvalue")
 o:value("", translate("Close"))
 o.group = {""}
 if m:get("@global[0]", "failover_enable") == "1" then
+	local fo_strat = m:get("@global[0]", "failover_strategy") or "optimal"
+	local fo_badge = (fo_strat == "optimal") and translate("Smart Optimal Enabled (Latency Optimal + Auto Failover)") or translate("Smart Optimal Enabled (Primary-Backup Failover)")
 	o.description = string.format(
 		'<span style="color:#16a34a;font-weight:600;">● %s</span> · <a href="%s" style="font-weight:600;text-decoration:underline;">%s →</a>',
-		translate("Failover Guard Enabled"), api.url("failover"), translate("View Status / Configure"))
+		fo_badge, api.url("failover"), translate("View Status / Configure"))
 else
 	o.description = string.format(
 		'<span style="opacity:0.78;">%s</span> <a href="%s" style="text-decoration:underline;">%s →</a>',
-		translate("Need automatic backup hot-switching when the primary node drops?"), api.url("failover"), translate("Configure Failover"))
+		translate("Need automatic lowest-latency node selection or outage hot-switching?"), api.url("failover"), translate("Configure Smart Optimal"))
 end
 o.write = function(self, section, value)
 	if value and value ~= "" and m:get(value, "protocol") == "_shunt" and m:get(value, "shunt_mode") == "simple" then
@@ -559,7 +561,7 @@ if has_singbox or has_xray then
 		o.validate = function(self, value, t)
 			if value and value == "1" then
 				local _node = s.fields["node"]:formvalue(t)
-				if _node and _node ~= "" and not _node:find("^socks_") and m:get(_node, "protocol") ~= "_shunt" then
+				if _node and _node ~= "" and m:get(t, "failover_enable") ~= "1" and not _node:find("^socks_") and m:get(_node, "protocol") ~= "_shunt" then
 					local eff_dm = resolve_effective_dns_mode(m, t, _node)
 					if (m:get(_node, "type") or ""):lower() ~= eff_dm then
 						return nil, translatef("Node must be '%s' type to use FakeDNS.", eff_dm)
