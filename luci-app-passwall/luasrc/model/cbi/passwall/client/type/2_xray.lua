@@ -44,7 +44,6 @@ o:value("wireguard", translate("WireGuard"))
 o:value("hysteria2", translate("Hysteria2"))
 o:value("masque", "MASQUE")
 o:value("_balancing", translate("Balancing"))
-o:value("_shunt", translate("Shunt"))
 o:value("_iface", translate("Custom Interface"))
 local protocol_val = m:get(s.section, "protocol")
 local formvalue_proto = s.fields["protocol"]:formvalue(s.section)
@@ -53,10 +52,9 @@ if formvalue_proto then
 end
 
 local load_balancing_options = protocol_val == "_balancing"
-local load_shunt_options = protocol_val == "_shunt"
 local load_iface_options = protocol_val == "_iface"
 local load_normal_options = true
-if load_balancing_options or load_shunt_options or load_iface_options then
+if load_balancing_options or load_iface_options then
 	load_normal_options = nil
 end
 
@@ -193,21 +191,6 @@ if load_balancing_options then -- [[ Load balancing Start ]]
 		end
 	end
 
-	-- 探测地址
-	o = s:option(Flag, "useCustomProbeUrl", translate("Use Custom Probe URL"), translate("By default the built-in probe URL will be used, enable this option to use a custom probe URL."))
-	o:depends({ protocol = "_balancing" })
-
-	o = s:option(Value, "probeUrl", translate("Probe URL"))
-	o:depends({ useCustomProbeUrl = true })
-	o:value("https://cp.cloudflare.com/", "Cloudflare")
-	o:value("https://www.gstatic.com/generate_204", "Gstatic")
-	o:value("https://www.google.com/generate_204", "Google")
-	o:value("https://www.youtube.com/generate_204", "YouTube")
-	o:value("https://connect.rom.miui.com/generate_204", "MIUI (CN)")
-	o:value("https://connectivitycheck.platform.hicloud.com/generate_204", "HiCloud (CN)")
-	o:value("https://wifi.vivo.com.cn/generate_204", "VIVO (CN)")
-	o.default = o.keylist[3]
-	o.description = translate("The URL used to detect the connection status.")
 
 	-- 探测间隔
 	o = s:option(Value, "probeInterval", translate("Probe Interval"))
@@ -220,14 +203,14 @@ if load_balancing_options then -- [[ Load balancing Start ]]
 
 	o = s:option(Value, "expected", translate("Preferred Node Count"))
 	o:depends({ balancingStrategy = "leastLoad" })
-	o.datatype = "uinteger"
+	o.datatype = "and(uinteger,min(2))"
 	o.default = "2"
 	o.placeholder = "2"
 	o.description = translate("The load balancer selects the optimal number of nodes, and traffic is randomly distributed among them.")
 
 	o = s:option(Value, "tolerance", translate("Failure Tolerance (%)"))
 	o:depends({ balancingStrategy = "leastLoad" })
-	o.datatype = "uinteger"
+	o.datatype = "and(uinteger,range(1,100))"
 	o.default = "10"
 	o.placeholder = "10"
 	o.description = translate("The maximum acceptable speed test failure rate. For example, 1 means allowing a 1% failure rate.")
@@ -471,29 +454,35 @@ o:depends({ tls = true })
 o:depends({ protocol = "hysteria2" })
 o:depends({ protocol = "masque" })
 
-o = s:option(Value, "tls_pinSHA256", translate("TLS Chain Fingerprint (SHA256)"))
-o:depends({ tls = true, reality = false })
-o:depends({ protocol = "hysteria2" })
-o:depends({ protocol = "masque" })
-o.description = translate("Once set, connects only when the server’s chain fingerprint matches.") ..
-		string.format("<a href='javascript:void(0)' onclick='javascript:fetchCertSha256(this)'>%s</a>", "→ " .. translate("Fetch Manually"))
-
-o = s:option(Value, "tls_CertByName", translate("TLS Certificate Name (CertName)"), translate("TLS is used to verify the leaf certificate name."))
-o:depends({ tls = true, reality = false })
-o:depends({ protocol = "hysteria2" })
-o:depends({ protocol = "masque" })
-
-o = s:option(Flag, "tls_certificate", translate("TLS Certificate (PEM)"))
+o = s:option(Flag, "tls_allowInsecure", translate("allowInsecure"), translate("Whether unsafe connections are allowed. When checked, Certificate validation will be skipped."))
 o.default = "0"
 o:depends({ tls = true, reality = false })
 o:depends({ protocol = "hysteria2" })
 o:depends({ protocol = "masque" })
 
+o = s:option(Value, "tls_pinSHA256", translate("TLS Chain Fingerprint (SHA256)"))
+o:depends({ tls = true, reality = false, tls_allowInsecure = false })
+o:depends({ protocol = "hysteria2", tls_allowInsecure = false })
+o:depends({ protocol = "masque", tls_allowInsecure = false })
+o.description = translate("Once set, connects only when the server’s chain fingerprint matches.") ..
+		string.format("<a href='javascript:void(0)' onclick='javascript:fetchCertSha256(this)'>%s</a>", "→ " .. translate("Fetch Manually"))
+
+o = s:option(Value, "tls_CertByName", translate("TLS Certificate Name (CertName)"), translate("TLS is used to verify the leaf certificate name."))
+o:depends({ tls = true, reality = false, tls_allowInsecure = false })
+o:depends({ protocol = "hysteria2", tls_allowInsecure = false })
+o:depends({ protocol = "masque", tls_allowInsecure = false })
+
+o = s:option(Flag, "tls_certificate", translate("TLS Certificate (PEM)"))
+o.default = "0"
+o:depends({ tls = true, reality = false, tls_allowInsecure = false })
+o:depends({ protocol = "hysteria2", tls_allowInsecure = false })
+o:depends({ protocol = "masque", tls_allowInsecure = false })
+
 o = s:option(TextValue, "tls_certificate_pem", "　", translate("Full certificate (chain), PEM format."))
 o.default = ""
 o.rows = 5
 o.wrap = "off"
-o:depends({ tls_certificate = true })
+o:depends({ tls_certificate = true, tls_allowInsecure = false })
 o.cfgvalue = function(self, section)
 	return (m:get(section, "tls_certificate_pem") or ""):gsub("\\n", "\n")
 end
@@ -745,10 +734,10 @@ end
 o = s:option(Value, "user_agent", translate("User-Agent"))
 o.default = ""
 o:value("", translate("default"))
-o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/92.0.4515.131 Safari/537.36", "chrome")
-o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:90.0) Gecko/20100101 Firefox/90.0", "firefox")
-o:value("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.1.1 Safari/605.1.15", "safari")
-o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36 Edg/91.0.864.70", "edge")
+o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Chrome")
+o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0", "Firefox")
+o:value("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15", "Safari")
+o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0", "Edge")
 o:value("Go-http-client/1.1", "golang")
 o:value("curl/7.68.0", "curl")
 o:depends({ tcp_guise = "http" })
@@ -758,20 +747,25 @@ o:depends({ transport = "xhttp" })
 o:depends({ transport = "grpc" })
 o:depends({ protocol = "masque" })
 
--- [[ Mux.Cool ]]--
-o = s:option(Flag, "mux", "Mux", translate("Enable Mux.Cool"))
-o:depends({ protocol = "vmess" })
-o:depends({ protocol = "vless", transport = "raw" })
-o:depends({ protocol = "vless", transport = "ws" })
-o:depends({ protocol = "vless", transport = "grpc" })
-o:depends({ protocol = "vless", transport = "httpupgrade" })
-o:depends({ protocol = "http" })
-o:depends({ protocol = "socks" })
-o:depends({ protocol = "shadowsocks" })
-o:depends({ protocol = "trojan" })
+-- [[ Mux ]]--
+o = s:option(Flag, "mux", translate("Multiplex") .. " (Mux)")
+if api.compare_versions(xray_version, ">", "26.11.9") then
+	o:depends({ protocol = "vmess" })
+	o:depends({ protocol = "vless" })
+else
+	o:depends({ protocol = "vmess" })
+	o:depends({ protocol = "vless", transport = "raw" })
+	o:depends({ protocol = "vless", transport = "ws" })
+	o:depends({ protocol = "vless", transport = "grpc" })
+	o:depends({ protocol = "vless", transport = "httpupgrade" })
+	o:depends({ protocol = "http" })
+	o:depends({ protocol = "socks" })
+	o:depends({ protocol = "shadowsocks" })
+	o:depends({ protocol = "trojan" })
+end
 
 o = s:option(Value, "mux_concurrency", translate("Mux concurrency"))
-o.default = -1
+o.default = api.compare_versions(xray_version, ">", "26.11.9") and 0 or -1
 o:depends({ mux = true })
 
 o = s:option(Value, "xudp_concurrency", translate("XUDP Mux concurrency"))
@@ -881,7 +875,7 @@ end
 end
 -- [[ Normal single node End ]]
 
-if not load_shunt_options then
+if true then
 	o = s:option(ListValue, "chain_proxy", translate("Chain Proxy"))
 	o:value("", translate("Close(Not use)"))
 	if not (load_iface_options or load_balancing_options) then
@@ -926,15 +920,3 @@ if not load_shunt_options then
 end
 
 api.type_cbi_section(s1, s)
-
-if load_shunt_options then
-	local current_node = m:get(arg[1]) or {}
-	local shunt_lua = loadfile("/usr/lib/lua/luci/model/cbi/passwall/client/include/shunt_options.lua")
-	setfenv(shunt_lua, getfenv(1))(m, s1, {
-		node = {
-			[".name"] = s.section,
-			type = type_name,
-		},
-		node_list = node_list,
-	})
-end

@@ -29,7 +29,7 @@ api.set_type_cbi(s)
 
 local singbox_tags = api.get_singbox_tags()
 
-local local_version = api.get_app_version("sing-box"):match("[^v]+")
+local local_version = (api.get_app_version("sing-box") or ""):match("[^v]+") or ""
 local version_ge_1_14_0 = api.compare_versions(local_version, ">=", "1.14.0")
 local version_ge_1_15_0 = api.compare_versions(local_version, ">=", "1.15.0")
 
@@ -480,7 +480,7 @@ o = s:option(Value, "grpc_serviceName", "ServiceName")
 o:depends({ transport = "grpc" })
 
 -- [[ Mux ]]--
-o = s:option(Flag, "mux", translate("Mux"))
+o = s:option(Flag, "mux", translate("Multiplex") .. " (Mux)")
 o.rmempty = false
 o:depends({ protocol = "vmess" })
 o:depends({ protocol = "vless", flow = "" })

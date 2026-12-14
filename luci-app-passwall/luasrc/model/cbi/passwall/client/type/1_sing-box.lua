@@ -35,7 +35,7 @@ local security_list = { "none", "auto", "aes-128-gcm", "chacha20-poly1305", "zer
 
 local singbox_tags = api.get_singbox_tags()
 
-local singbox_version = api.get_app_version("sing-box"):match("[^v]+")
+local singbox_version = (api.get_app_version("sing-box") or ""):match("[^v]+") or ""
 local version_ge_1_14_0 = api.compare_versions(singbox_version, ">=", "1.14.0")
 local version_ge_1_15_0 = api.compare_versions(singbox_version, ">=", "1.15.0")
 
@@ -70,7 +70,6 @@ if version_ge_1_15_0 and singbox_tags:find("with_quic") then
 	o:value("masque", "MASQUE")
 end
 o:value("_urltest", translate("URLTest"))
-o:value("_shunt", translate("Shunt"))
 o:value("_iface", translate("Custom Interface"))
 
 local protocol_val = m:get(s.section, "protocol")
@@ -80,10 +79,9 @@ if formvalue_proto then
 end
 
 local load_urltest_options = protocol_val == "_urltest"
-local load_shunt_options = protocol_val == "_shunt"
 local load_iface_options = protocol_val == "_iface"
 local load_normal_options = true
-if load_urltest_options or load_shunt_options or load_iface_options then
+if load_urltest_options or load_iface_options then
 	load_normal_options = nil
 end
 
@@ -129,17 +127,6 @@ if load_urltest_options then -- [[ URLTest Start ]]
 	descrStr = descrStr .. "Example: <code>A && B || C && D</code> means (A AND B) OR (C AND D)."
 	o.description = translate(descrStr)
 
-	o = s:option(Value, "urltest_url", translate("Probe URL"))
-	o:depends({ protocol = "_urltest" })
-	o:value("https://cp.cloudflare.com/", "Cloudflare")
-	o:value("https://www.gstatic.com/generate_204", "Gstatic")
-	o:value("https://www.google.com/generate_204", "Google")
-	o:value("https://www.youtube.com/generate_204", "YouTube")
-	o:value("https://connect.rom.miui.com/generate_204", "MIUI (CN)")
-	o:value("https://connectivitycheck.platform.hicloud.com/generate_204", "HiCloud (CN)")
-	o:value("https://wifi.vivo.com.cn/generate_204", "VIVO (CN)")
-	o.default = o.keylist[3]
-	o.description = translate("The URL used to detect the connection status.")
 
 	o = s:option(Value, "urltest_interval", translate("Test interval"))
 	o:depends({ protocol = "_urltest" })
@@ -483,6 +470,13 @@ if singbox_tags:find("with_quic") then
 	o = s:option(Flag, "hysteria2_disable_mtu_discovery", translate("Disable MTU detection"))
 	o.default = "0"
 	o:depends({ protocol = "hysteria2"})
+
+	if version_ge_1_14_0 then
+		o = s:option(Flag, "hysteria2_disable_chrome_parrot", translate("Disable Chrome QUIC Parrot"),
+			translate("Sing-Box 1.14+ mimics Chrome QUIC handshake by default, which fails against servers using Ed25519 TLS certificates. Enable this option if handshake fails on Ed25519 servers."))
+		o.default = "0"
+		o:depends({ protocol = "hysteria2" })
+	end
 end
 
 -- [[ SSH config start ]] --
@@ -783,10 +777,10 @@ o:depends({ grpc_health_check = true })
 o = s:option(Value, "user_agent", translate("User-Agent"))
 o.default = ""
 o:value("", translate("default"))
-o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/92.0.4515.131 Safari/537.36", "chrome")
-o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:90.0) Gecko/20100101 Firefox/90.0", "firefox")
-o:value("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.1.1 Safari/605.1.15", "safari")
-o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36 Edg/91.0.864.70", "edge")
+o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Chrome")
+o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0", "Firefox")
+o:value("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15", "Safari")
+o:value("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0", "Edge")
 o:value("Go-http-client/1.1", "golang")
 o:value("curl/7.68.0", "curl")
 o:depends({ tcp_guise = "http" })
@@ -797,14 +791,14 @@ o:depends({ protocol = "naive" })
 o:depends({ protocol = "masque" })
 
 -- [[ Mux ]]--
-o = s:option(Flag, "mux", translate("Mux"))
+o = s:option(Flag, "mux", translate("Multiplex") .. " (Mux)")
 o.rmempty = false
 o:depends({ protocol = "vmess" })
 o:depends({ protocol = "vless", flow = "" })
 o:depends({ protocol = "shadowsocks", uot = "" })
 o:depends({ protocol = "trojan" })
 
-o = s:option(ListValue, "mux_type", translate("Mux"))
+o = s:option(ListValue, "mux_type", translate("Mux protocol"))
 o:value("smux")
 o:value("yamux")
 o:value("h2mux")
@@ -934,7 +928,7 @@ end
 end
 -- [[ Normal single node End ]]
 
-if not load_shunt_options then
+if true then
 	o = s:option(ListValue, "chain_proxy", translate("Chain Proxy"))
 	o:value("", translate("Close(Not use)"))
 	if not (load_iface_options or load_urltest_options) then
@@ -979,14 +973,3 @@ if not load_shunt_options then
 end
 
 api.type_cbi_section(s1, s)
-
-if load_shunt_options then
-	local shunt_lua = loadfile("/usr/lib/lua/luci/model/cbi/passwall/client/include/shunt_options.lua")
-	setfenv(shunt_lua, getfenv(1))(m, s1, {
-		node = {
-			[".name"] = s.section,
-			type = type_name,
-		},
-		node_list = node_list,
-	})
-end

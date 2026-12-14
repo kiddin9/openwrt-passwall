@@ -1,0 +1,280 @@
+<%
+local map = self.map
+local config = map.config
+local section_id = self.section_id
+local section_type = self.section_type
+local tab_name = self.tab_name
+local init_core_type = self.init_core_type or "sing-box"
+local copy_rule_url = self.copy_rule_url or ""
+local from_query = self.from_query or "from=simple_shunt"
+-%>
+<style>
+.shunt_hidden {
+	display: none !important;
+	visibility: hidden !important;
+}
+<% if tab_name then -%>
+#cbi-<%=config%>-<%=section_type%>:not(.pw-shunt-mounted),
+.cbi-section:has(> #cbi-<%=config%>-<%=section_type%>):not(.pw-shunt-mounted) {
+	display: none !important;
+}
+<%- end %>
+
+#cbi-<%=config%>-<%=section_type%> .cbi-section-table-row > .td {
+	vertical-align: middle;
+}
+#cbi-<%=config%>-<%=section_type%>.pw-fakedns-off th.cbi-section-table-cell[data-field="fakedns"],
+#cbi-<%=config%>-<%=section_type%>.pw-fakedns-off .cbi-section-table-titles > .th:nth-last-child(2).pw-fakedns-col,
+#cbi-<%=config%>-<%=section_type%>.pw-fakedns-off .pw-fakedns-col {
+	display: none !important;
+}
+
+@media screen and (max-width: 1152px) {
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table,
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table > tbody {
+		display: block;
+	}
+
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table-titles {
+		display: none !important;
+	}
+
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table-row {
+		display: flex;
+		flex-wrap: wrap;
+	}
+
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table-row > .td {
+		display: block;
+		box-sizing: border-box;
+		margin: 0;
+		flex: 1 1 50%;
+		min-width: 0;
+		width: auto !important;
+		height: auto;
+	}
+
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table-row > .td[data-title]::before {
+		content: attr(data-title);
+		display: block;
+		font-weight: 600;
+	}
+
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table-row > .td.cbi-section-actions {
+		flex: 1 1 100%;
+	}
+
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table-row > .td[data-name="enabled"] {
+		flex: 0 0 4.5em;
+	}
+
+	#cbi-<%=config%>-<%=section_type%> .cbi-section-table-row > .td[data-name="remarks"] {
+		flex: 1 1 calc(100% - 4.5em);
+	}
+}
+</style>
+<script type="text/javascript">
+	//<![CDATA[
+	const shunt = {
+		tab() {
+			<% if tab_name then -%>
+			const shunt_taboption = document.getElementById("container.<%=config%>.<%=section_id%>.<%=tab_name%>")
+				|| document.querySelector('[id^="container.<%=config%>."][id$=".<%=tab_name%>"]')
+				|| document.querySelector('.cbi-tabcontainer[data-tab="<%=tab_name%>"]');
+			const shunt_inner = document.getElementById("cbi-<%=config%>-<%=section_type%>");
+			if (shunt_inner) {
+				const cand = (shunt_inner.closest && shunt_inner.closest(".cbi-section")) || shunt_inner;
+				const shunt_card = (cand !== shunt_inner && cand.querySelector && cand.querySelector(".cbi-tabcontainer")) ? shunt_inner : cand;
+				if (shunt_taboption && shunt_card.parentElement !== shunt_taboption && !shunt_card.contains(shunt_taboption)) {
+					shunt_taboption.appendChild(shunt_card);
+				}
+				shunt_inner.classList.add("pw-shunt-mounted");
+				shunt_card.classList.add("pw-shunt-mounted");
+			}
+			<%- end %>
+		}
+	};
+
+	shunt.tab();
+
+	(function() {
+		const INIT_CORE_TYPE = "<%=pcdata(init_core_type)%>";
+		const COPY_RULE_URL = "<%=copy_rule_url%>";
+		const FROM_QUERY = "<%=from_query%>";
+
+		function isSpecialShuntTarget(val, allowDefault) {
+			if (!val || val === "" || val === "_direct" || val === "_blackhole") return true;
+			if (!allowDefault && val === "_default") return true;
+			return false;
+		}
+
+		const ADV_OPTS = [
+			"type", "simple_takeover", "simple_china_dns",
+			"domainStrategy", "domainMatcher", "fakedns", "default_fakedns",
+			"health_check_interval", "failback_tolerance",
+			"_div_spl_rs", "ruleset_url_base", "ruleset_update_interval"
+		];
+		const XRAY_ONLY_OPTS = {
+			domainStrategy: true,
+			domainMatcher: true
+		};
+		const SINGBOX_ONLY_OPTS = {
+			failback_tolerance: true,
+			_div_spl_rs: true,
+			ruleset_url_base: true,
+			ruleset_update_interval: true
+		};
+
+		function findSimpleRow(opt) {
+			const direct = document.getElementById("cbi-<%=config%>-<%=section_id%>-" + opt);
+			if (direct) return direct;
+			if (typeof getOption === "function") {
+				const inp = getOption("<%=config%>", "<%=section_id%>", opt);
+				if (inp && inp.closest) {
+					const row = inp.closest(".cbi-value");
+					if (row) return row;
+				}
+			}
+			return null;
+		}
+
+		function syncSimpleHeaderDepends() {
+			const defSel = document.getElementById("cbid.<%=config%>.<%=section_id%>.default_node");
+			const fakeMain = document.getElementById("cbid.<%=config%>.<%=section_id%>.fakedns");
+			const typeSel = document.getElementById("cbid.<%=config%>.<%=section_id%>.type");
+
+			const curCore = typeSel ? typeSel.value : INIT_CORE_TYPE;
+			const isXray = (curCore === "Xray");
+			const defVal = defSel ? defSel.value : "_direct";
+			const isProxyDef = !isSpecialShuntTarget(defVal, false);
+			const isFakeOn = fakeMain ? fakeMain.checked : false;
+
+			const fbRow = findSimpleRow("default_fallback_nodes");
+			if (fbRow) {
+				fbRow.style.display = isProxyDef ? "" : "none";
+			}
+			const preRow = findSimpleRow("default_proxy_tag");
+			if (preRow) {
+				preRow.style.display = isProxyDef ? "" : "none";
+			}
+
+			const rsBase = (typeof getOption === "function") && getOption("<%=config%>", "<%=section_id%>", "ruleset_url_base");
+			const isLocalRs = rsBase && rsBase.value === "local";
+
+			ADV_OPTS.forEach(function(opt) {
+				const row = findSimpleRow(opt);
+				if (!row) return;
+				if (XRAY_ONLY_OPTS[opt] && !isXray) {
+					row.style.display = "none";
+				} else if (SINGBOX_ONLY_OPTS[opt] && isXray) {
+					row.style.display = "none";
+				} else if (opt === "default_fakedns") {
+					row.style.display = (isProxyDef && isFakeOn) ? "" : "none";
+				} else if (opt === "ruleset_update_interval") {
+					row.style.display = (isXray || isLocalRs) ? "none" : "";
+				} else {
+					row.style.display = "";
+				}
+			});
+
+			return isFakeOn;
+		}
+
+		function syncSimpleRow(row, isFakeOn) {
+			if (!row || !row.id) return;
+			const sid = row.id.replace("cbi-<%=config%>-", "");
+			if (!sid) return;
+			const nodeSel = document.getElementById("cbid.<%=config%>." + sid + ".node");
+			const val = nodeSel ? nodeSel.value : "";
+
+			const fbMain = document.getElementById("cbid.<%=config%>." + sid + ".fallback_nodes.main");
+			if (fbMain) {
+				if (isSpecialShuntTarget(val, false)) {
+					fbMain.classList.add("shunt_hidden");
+				} else {
+					fbMain.classList.remove("shunt_hidden");
+				}
+			}
+
+			const fakeChk = document.getElementById("cbid.<%=config%>." + sid + ".fakedns");
+			if (fakeChk) {
+				if (!isFakeOn || isSpecialShuntTarget(val, true)) {
+					fakeChk.checked = false;
+					fakeChk.classList.add("shunt_hidden");
+				} else {
+					fakeChk.classList.remove("shunt_hidden");
+				}
+			}
+		}
+
+		function injectRuleCopyButtons(tbl) {
+			if (!tbl || !COPY_RULE_URL) return;
+			tbl.querySelectorAll("tr.cbi-section-table-row").forEach(function(row) {
+				if (!row.id || row.querySelector(".pw-copy-shunt-rule")) return;
+				const sid = row.id.replace("cbi-<%=config%>-", "");
+				if (!sid) return;
+				const editBtn = row.querySelector(".cbi-section-actions .cbi-button-edit, td.cbi-section-actions input.cbi-button-edit");
+				const rmBtn = row.querySelector(".cbi-section-actions .cbi-button-remove");
+				const anchor = editBtn || rmBtn;
+				if (!anchor || !anchor.parentNode) return;
+				const btn = document.createElement("input");
+				btn.type = "button";
+				btn.className = "btn cbi-button cbi-button-add pw-copy-shunt-rule";
+				btn.value = "<%:Copy%>";
+				btn.title = "<%:Clone this rule above the original for quick per-device or custom overrides%>";
+				btn.style.marginRight = "4px";
+				btn.addEventListener("click", function() {
+					window.location.href = COPY_RULE_URL + "?id=" + encodeURIComponent(sid) + (FROM_QUERY ? ("&" + FROM_QUERY) : "");
+				});
+				if (editBtn && editBtn.nextSibling) {
+					anchor.parentNode.insertBefore(btn, editBtn.nextSibling);
+				} else {
+					anchor.parentNode.insertBefore(btn, anchor);
+				}
+			});
+		}
+
+		function tagFakeDnsColumn(tbl) {
+			if (!tbl || tbl._pwFakeColTagged) return;
+			const sampleChk = tbl.querySelector('input[id^="cbid.<%=config%>."][id$=".fakedns"]');
+			const sampleTd = sampleChk && sampleChk.closest(".td, td");
+			if (!sampleTd || !sampleTd.parentElement) return;
+			const colIdx = Array.from(sampleTd.parentElement.children).indexOf(sampleTd);
+			if (colIdx < 0) return;
+			const titleRow = tbl.querySelector(".cbi-section-table-titles");
+			if (titleRow && titleRow.children[colIdx]) {
+				titleRow.children[colIdx].classList.add("pw-fakedns-col");
+			}
+			tbl.querySelectorAll("tr.cbi-section-table-row").forEach(r => {
+				if (r.children[colIdx]) r.children[colIdx].classList.add("pw-fakedns-col");
+			});
+			tbl._pwFakeColTagged = true;
+		}
+
+		function refreshAllSimple() {
+			const isFakeOn = syncSimpleHeaderDepends();
+			const tbl = document.getElementById("cbi-<%=config%>-<%=section_type%>");
+			if (!tbl) return;
+			injectRuleCopyButtons(tbl);
+			tagFakeDnsColumn(tbl);
+			tbl.classList.toggle("pw-fakedns-off", !isFakeOn);
+			tbl.querySelectorAll("tr.cbi-section-table-row").forEach(row => {
+				syncSimpleRow(row, isFakeOn);
+			});
+		}
+
+		document.addEventListener("DOMContentLoaded", function() {
+			shunt.tab();
+			syncSimpleHeaderDepends();
+
+			setTimeout(() => {
+				refreshAllSimple();
+				document.addEventListener("change", function(ev) {
+					if (!ev.target) return;
+					refreshAllSimple();
+				});
+			}, 120);
+		});
+	})();
+	//]]>
+</script>
