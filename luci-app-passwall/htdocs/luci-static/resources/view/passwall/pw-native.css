@@ -249,7 +249,7 @@ html[data-pw-dark="1"] .cbi-tabmenu > li.cbi-tab > a .pw-nm-badge {
 /* Section Divider inside long NamedSections */
 .pw-sec-divider {
 	margin: 16px 0 10px;
-	padding: 10px 0 6px;
+	padding: 18px 0 6px;
 	border-top: 1px solid var(--pw-sub-border);
 	border-bottom: 1px dashed rgba(127, 127, 127, 0.15);
 }
