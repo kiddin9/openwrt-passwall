@@ -144,23 +144,6 @@ make package/luci-app-passwall/compile V=s
 3. **局域网浏览器 / 旁路代理网关（不开启透明代理）**：
    * 保持基本设置 `主开关` 关闭，前往 **其他设置 -> Socks 配置** 开启 `启用 Socks 服务` 并新增监听实例（默认 `1081` 端口同时支持 `SOCKS5` 与 `HTTP` 协议，可按需开启账号密码认证与故障自动切换），点击列表中的端口地址即可一键复制代理链接填入浏览器 SwitchyOmega / ZeroOmega 或客户端软件；`monitor.sh` 同样会在后台守护该纯 Socks 实例。
 
-## 平滑升级与配置迁移
-
-内置完整的幂等迁移脚本（`/etc/uci-defaults/luci-app-passwall`）。从旧版或官方上游 PassWall 保留配置升级时，系统会自动完成以下无感迁移，无需手动重置配置：
-
-* **核心与节点参数迁移**：旧版 `tcp_node / udp_node` 自动合并迁移至统一 `node`；历史 `SS-Rust` 与外挂 SIP003 插件参数自动转换至 `Sing-Box` / `Xray` 原生 Shadowsocks 实现；历史订阅写入的 `Hy/Hy2 100 Mbps` 硬编码限速与冗余字段自动清理还原原生 BBR。
-* **分流与 DNS 平滑收敛**：旧版多 `_shunt` 节点与 `shunt_rules` 自动收敛迁移至全局单例 `simpleshunt`；旧版 `dns2socks` / `smartdns` 残留配置与失效公共 DoH 地址自动归一化至现代核心 DNS 链路。
-* **本地 Socks 与定时任务迁移**：若旧版曾开启对外开放的主节点本地 Socks 监听，升级时自动创建等效的 `跟随当前主节点` 独立 Mixed 监听实例；旧版多星期定时与 `tasks.sh` 循环轮询配置自动归一化至 4 档系统原生 `crond` 并清理遗留 `tasks.sh` 文件。
-
-若在运行中的路由器上直接通过文件覆盖方式调试验证，执行以下命令即可触发迁移并刷新 LuCI 缓存：
-
-```sh
-sh /etc/uci-defaults/luci-app-passwall
-rm -rf /tmp/luci-*
-/etc/init.d/rpcd restart
-/etc/init.d/passwall restart
-```
-
 ## 目录结构说明
 
 * `luci-app-passwall/luasrc/controller/passwall.lua`：顶栏路由注册、实时状态/IP 检测 API、智能优选动作接口与备份还原控制器
