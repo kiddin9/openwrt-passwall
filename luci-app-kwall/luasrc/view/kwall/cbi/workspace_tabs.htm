@@ -1,0 +1,146 @@
+<%
+local api = require "luci.kwall.api"
+local http = require "luci.http"
+local domain = self.ws_domain or "overview"
+local active = self.ws_active or ""
+local req_tab = http.formvalue("tab") or ""
+-%>
+<% if domain == "overview" then
+	local fo_on = (api.uci_get_c("@global[0]", "failover_enable") == "1")
+-%>
+<ul class="cbi-tabmenu" style="margin-bottom:12px;">
+	<li class="<%=active == 'basic' and 'cbi-tab' or 'cbi-tab-disabled'%>">
+		<a href="<%=api.url('settings')%>"><%:Basic Settings%></a>
+	</li>
+	<li class="<%=active == 'failover' and 'cbi-tab' or 'cbi-tab-disabled'%>">
+		<a href="<%=api.url('failover')%>" style="display:inline-flex;align-items:center;gap:6px;">
+			<span><%:Smart Optimal%></span>
+			<% if fo_on then %><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#16a34a;" title="<%:Enabled%>"></span><% end %>
+		</a>
+	</li>
+</ul>
+<% elseif domain == "shunt" then
+	local has_shunt_core = api.finded_com("sing-box")
+	local lan_mode = api.uci_get_c("@global[0]", "lan_access_mode") or "default"
+	local dev_rule_cnt = 0
+	api.uci_foreach_c("lan_acl", function(a)
+		if a.enabled ~= "0" then dev_rule_cnt = dev_rule_cnt + 1 end
+	end)
+	api.uci_foreach_c("simple_shunt_rule", function(r)
+		if r.enabled ~= "0" and r[".name"]:find("^spl_dev_") then dev_rule_cnt = dev_rule_cnt + 1 end
+	end)
+	local init_sft = "rules"
+	if active == "devices" then
+		init_sft = "devices"
+	elseif active == "rule" or not has_shunt_core then
+		init_sft = (req_tab == "rule_update") and "rule_update" or "custom_list"
+	else
+		init_sft = (req_tab == "params") and "params" or "rules"
+	end
+	if true then
+-%>
+<style>
+	/* Hide inner duplicate section cbi-tabmenu since all shunt & device tabs are flattened into one bar */
+	#cbi-<%=api.appname%> .cbi-section ul.cbi-tabmenu:not(#pw_shunt_flat_tabs),
+	#cbi-<%=api.appname%> .cbi-section-node ul.cbi-tabmenu:not(#pw_shunt_flat_tabs) {
+		display: none !important;
+	}
+</style>
+<ul class="cbi-tabmenu" id="pw_shunt_flat_tabs" style="margin-bottom:12px;">
+	<% if has_shunt_core then %>
+	<li id="pw_sft_rules" data-sft="rules" class="<%=init_sft == 'rules' and 'cbi-tab' or 'cbi-tab-disabled'%>">
+		<a href="<%=api.url('simple_shunt')%>?tab=rules" onclick="if(window.pwSwitchFlatShuntTab) return window.pwSwitchFlatShuntTab('rules', this.href);"><%:Shunt Rules%></a>
+	</li>
+	<% end %>
+	<li id="pw_sft_devices" data-sft="devices" class="<%=init_sft == 'devices' and 'cbi-tab' or 'cbi-tab-disabled'%>">
+		<a href="<%=api.url('devices')%>" style="display:inline-flex;align-items:center;gap:6px;">
+			<span><%:Device Access Control%></span>
+			<% if lan_mode == "whitelist" or dev_rule_cnt > 0 then %>
+			<span class="pw-nm-badge" style="padding:0 6px;border-radius:999px;font-size:11px;background:rgba(37,99,235,0.14);color:inherit;"><%=lan_mode == "whitelist" and ("🛡 " .. dev_rule_cnt) or dev_rule_cnt%></span>
+			<% end %>
+		</a>
+	</li>
+	<% if has_shunt_core then %>
+	<li id="pw_sft_params" data-sft="params" class="<%=init_sft == 'params' and 'cbi-tab' or 'cbi-tab-disabled'%>">
+		<a href="<%=api.url('simple_shunt')%>?tab=params" onclick="if(window.pwSwitchFlatShuntTab) return window.pwSwitchFlatShuntTab('params', this.href);"><%:Shunt Parameters%></a>
+	</li>
+	<% end %>
+	<li id="pw_sft_custom_list" data-sft="custom_list" class="<%=init_sft == 'custom_list' and 'cbi-tab' or 'cbi-tab-disabled'%>">
+		<a href="<%=api.url('rule')%>?tab=custom_list" onclick="if(window.pwSwitchFlatShuntTab) return window.pwSwitchFlatShuntTab('custom_list', this.href);"><%:Custom Rule Lists%></a>
+	</li>
+	<li id="pw_sft_rule_update" data-sft="rule_update" class="<%=init_sft == 'rule_update' and 'cbi-tab' or 'cbi-tab-disabled'%>">
+		<a href="<%=api.url('rule')%>?tab=rule_update" onclick="if(window.pwSwitchFlatShuntTab) return window.pwSwitchFlatShuntTab('rule_update', this.href);"><%:Rule Library & Update%></a>
+	</li>
+</ul>
+<script type="text/javascript">
+	(function() {
+		var CUR_PAGE = "<%=active%>";
+		var VALID_KEYS = (CUR_PAGE === "devices")
+			? { devices: true }
+			: ((CUR_PAGE === "rule")
+				? { custom_list: true, rule_update: true }
+				: { rules: true, params: true });
+
+		function syncFlatTabHighlight(key) {
+			["rules", "devices", "params", "custom_list", "rule_update"].forEach(function(k) {
+				var li = document.getElementById("pw_sft_" + k);
+				var nextCls = (k === key) ? "cbi-tab" : "cbi-tab-disabled";
+				if (li && li.className !== nextCls) li.className = nextCls;
+			});
+		}
+
+		window.pwSwitchFlatShuntTab = function(targetKey, fallbackHref) {
+			if (!VALID_KEYS[targetKey]) {
+				window.location.href = fallbackHref;
+				return false;
+			}
+			var nativeLi = document.querySelector(
+				'#cbi-<%=api.appname%> .cbi-section ul.cbi-tabmenu:not(#pw_shunt_flat_tabs) > li[data-tab="' + targetKey + '"], ' +
+				'#cbi-<%=api.appname%> .cbi-section-node ul.cbi-tabmenu:not(#pw_shunt_flat_tabs) > li[data-tab="' + targetKey + '"], ' +
+				'#cbi-<%=api.appname%> ul.cbi-tabmenu:not(#pw_shunt_flat_tabs) > li[id$=".' + targetKey + '"]'
+			);
+			if (nativeLi) {
+				var m = nativeLi.id && nativeLi.id.match(/^tab\.(.+)\.([^.]+)$/);
+				if (m && typeof cbi_t_switch === "function") {
+					try { cbi_t_switch(m[1], m[2]); } catch (e) {}
+				}
+				var a = nativeLi.querySelector("a") || nativeLi;
+				if (a && !nativeLi.classList.contains("cbi-tab")) {
+					a.click();
+				}
+			} else {
+				document.querySelectorAll('#cbi-<%=api.appname%> .cbi-tabcontainer[data-tab]').forEach(function(pn) {
+					var nextVal = (pn.getAttribute("data-tab") === targetKey) ? "true" : "false";
+					if (pn.getAttribute("data-tab-active") !== nextVal) {
+						pn.setAttribute("data-tab-active", nextVal);
+					}
+				});
+			}
+			if (typeof cbi_d_update === "function") {
+				try { cbi_d_update(); } catch (e) {}
+			}
+			syncFlatTabHighlight(targetKey);
+			if (window.history && window.history.replaceState && window.URL) {
+				try {
+					var u = new URL(window.location.href);
+					u.searchParams.set("tab", targetKey);
+					var nextUrl = u.pathname + u.search + (u.hash || "");
+					window.history.replaceState(null, "", nextUrl);
+					var form = document.querySelector('form[name="cbi"]');
+					if (form) form.action = u.pathname + u.search;
+				} catch (e) {}
+			}
+			if (typeof window.pwEvaluatePureActionTab === "function") {
+				setTimeout(window.pwEvaluatePureActionTab, 15);
+			}
+			return false;
+		};
+
+		window.pwOpenShuntParamsTab = function() {
+			window.pwSwitchFlatShuntTab("params", "<%=api.url('simple_shunt')%>?tab=params");
+		};
+	})();
+</script>
+<%
+	end
+end -%>
